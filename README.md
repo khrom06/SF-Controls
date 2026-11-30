@@ -9,6 +9,9 @@
 
 <p align="center"><img src="assets/controls.png" alt="SF Controls: fan, bar and to-do cards, dark and light" width="780"></p>
 
+<p align="center"><img src="assets/controls.gif" alt="SF Controls: a fan card, level bars changing colour with thresholds and a to-do list being ticked" width="780"></p>
+<p align="center"><sub>Animated with the real card and invented data ("Alex", fake sensors): not a real home. <a href="https://khrom06.github.io/SF-Controls/">Try it live</a>.</sub></p>
+
 ## Install
 
 1. HACS → search for **SF Controls** → *Download*.
