@@ -27,7 +27,7 @@ function barColor(value, severity, fallback) {
 function barFraction(v, min, max) { if (!Number.isFinite(v) || !Number.isFinite(min) || !Number.isFinite(max) || max <= min) return 0; return Math.min(1, Math.max(0, (v - min) / (max - min))); }
 
 class SFBarCard extends SFCard {
-  // The card picker preview shows a real percentage sensor of this installation (first available), or the welcome message when there is none.
+  // Added from the card picker, the card arrives pointing at a real percentage sensor of this installation (the first available one), or shows the welcome message when there is none.
   static getStubConfig(hass, entities) { const id = sfPick(hass, entities, "sensor", (i, s) => s.attributes && s.attributes.unit_of_measurement === "%" && Number.isFinite(parseFloat(s.state))); return { entities: id ? [id] : [] }; }
   normalize(c) {
     const raw = [].concat(c.entities || [], c.entity || []);
@@ -65,11 +65,13 @@ class SFBarEditor extends SFEditor {
   schema() { return [{ name: "title", selector: { text: {} } }, { name: "entities", selector: { entity: { multiple: true } } },
     { type: "grid", name: "", schema: [{ name: "min", selector: { number: { mode: "box" } } }, { name: "max", selector: { number: { mode: "box" } } }] }, sfThemeField(sfLang(this._hass))]; }
   _rows() { return [].concat(this._cfg.entities || [], this._cfg.entity || []).filter((r) => typeof r === "string" || (r && typeof r.entity === "string")); }
-  data() { return { ...this._cfg, entities: this._rows().map((r) => (typeof r === "string" ? r : r.entity)) }; }
+  data() { return { ...super.data(), entities: this._rows().map((r) => (typeof r === "string" ? r : r.entity)) }; }
   merge(v) {
     const out = { ...this._cfg }, rows = this._rows();
-    for (const k of ["title", "min", "max", "theme"]) { const x = v[k]; if (x === undefined || x === null || x === "") delete out[k]; else out[k] = x; }
-    out.entities = (Array.isArray(v.entities) ? v.entities : []).filter((id) => typeof id === "string").map((id) => rows.find((r) => typeof r === "object" && r.entity === id) || id);
+    for (const k of ["title", "min", "max", "theme"]) this._put(out, k, v[k]);
+    // Each row written as an object is used at most once, in order: two rows on the same entity (different attributes) stay two distinct rows.
+    const objs = rows.filter((r) => typeof r === "object");
+    out.entities = (Array.isArray(v.entities) ? v.entities : []).filter((id) => typeof id === "string").map((id) => { const i = objs.findIndex((r) => r.entity === id); return i >= 0 ? objs.splice(i, 1)[0] : id; });
     delete out.entity; return out;
   }
 }

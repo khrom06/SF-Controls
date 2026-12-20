@@ -38,6 +38,9 @@ for (const f of srcFiles.filter((x) => x !== "00-kit.js")) {
   for (const [theme, name] of [["DARK", "dark"], ["LIGHT", "light"]]) {
     const block = (kit.match(new RegExp("const SF_VARS_" + theme + " = `([^`]*)`")) || [])[1] || "";
     const tok = Object.fromEntries([...block.matchAll(/--sf-([a-z0-9-]+):(#[0-9a-fA-F]{3,6})\b/g)].map((m) => [m[1], m[2].length === 4 ? "#" + [...m[2].slice(1)].map((d) => d + d).join("") : m[2]]));
+    // every --sf-X-rgb triplet must be the decimal form of the hex --sf-X (a colour changed in one place only would drift)
+    const hex3 = (h) => (h.length === 4 ? "#" + [...h.slice(1)].map((d) => d + d).join("") : h);
+    for (const m of block.matchAll(/--sf-([a-z]+)-rgb:(\d+) (\d+) (\d+)/g)) { const h = tok[m[1]]; if (!h) continue; const dec = [1, 3, 5].map((i) => parseInt(hex3(h).slice(i, i + 2), 16)).join(" "); if (dec !== `${m[2]} ${m[3]} ${m[4]}`) bad.push(`${name} theme: --sf-${m[1]}-rgb is ${m[2]} ${m[3]} ${m[4]} but --sf-${m[1]} ${h} is ${dec}`); }
     for (const t of ["cyan", "amber", "red", "green", "violet", "text", "dim", "strong"]) for (const bg of ["bg0", "bg1", "bg2"]) {
       if (!tok[t] || !tok[bg]) { bad.push(`${name} theme: token --sf-${t} or --sf-${bg} not found in 00-kit.js`); continue; }
       const r = ratio(tok[t], tok[bg]); if (r < 4.5) bad.push(`${name} theme: --sf-${t} ${tok[t]} on --sf-${bg} ${tok[bg]} has a contrast of ${r.toFixed(2)}:1 (< 4.5:1)`);

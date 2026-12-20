@@ -1,4 +1,5 @@
-// SF-kit 1.0 — shared design tokens and card base class. The same file ships in every SF-* card repository (keep them identical).
+// SF-kit — design tokens, card base class, entity names and visual-editor base of SF-Controls. Only the COLOUR TOKENS below are canonical for the SF family
+// (identical hex values in every SF-* repository); the rest of this file is specific to this repository and not kept in sync with the others.
 // Visual language: the palette and HUD frame of SF-Cards (https://github.com/khrom06/SF-Cards), so cards from different repos sit side by side.
 const SF_VARS_DARK = `--sf-cyan:#00e5ff; --sf-amber:#ffb300; --sf-red:#ff4d6a; --sf-green:#2bff88; --sf-grey:#5b6b7d; --sf-text:#cfefff; --sf-dim:#7fa3bd;
     --sf-cyan-rgb:0 229 255; --sf-amber-rgb:255 179 0; --sf-red-rgb:255 77 106; --sf-green-rgb:43 255 136; --sf-fg-rgb:255 255 255; --sf-strong:#fff;
@@ -114,6 +115,21 @@ const sfRegister = (tag, cls, name, description) => {
   if (!window.customCards.some((c) => c.type === tag)) window.customCards.push({ type: tag, name, description, preview: false });
 };
 
+// Loads Home Assistant's form components (ha-form, ha-entity-picker), which the frontend only loads on demand: opening a card's editor
+// with the Entities card's editor makes it load them. Same technique as SF-Cards. Without them the editor would stay empty on a fresh page.
+let _sfFormReady;
+const sfLoadHaForm = () => {
+  if (!_sfFormReady) _sfFormReady = (async () => {
+    try {
+      if (customElements.get("ha-form") && customElements.get("ha-entity-picker")) return;
+      const helpers = await window.loadCardHelpers();
+      const c = await helpers.createCardElement({ type: "entities", entities: [] });
+      await c.constructor.getConfigElement();
+    } catch (e) { /* the form appears as soon as Home Assistant has loaded its components */ }
+  })();
+  return _sfFormReady;
+};
+
 // ---- visual editor ---------------------------------------------------------------------------------------------------------------------------
 // Labels of the editor fields (the editor is built on Home Assistant's own <ha-form>, which supplies the entity pickers and inputs).
 const SF_ED_I18N = {
@@ -135,14 +151,18 @@ const sfThemeField = (L) => ({ name: "theme", selector: { select: { mode: "dropd
 // configuration (severity bands, targets, language…) is kept exactly as it was, so opening the editor never loses what was typed in YAML.
 class SFEditor extends HTMLElement {
   constructor() { super(); this._cfg = {}; this._hass = null; this._form = null; this._lang = null; }
+  connectedCallback() { sfLoadHaForm(); }
   setConfig(c) { this._cfg = { ...c }; this._sync(true); }
   set hass(h) { this._hass = h; this._sync(false); }
   get hass() { return this._hass; }
   schema() { return []; }                    // subclass: ha-form schema, labels are the field names (translated by computeLabel)
-  data() { return this._cfg; }               // subclass may present some fields differently (see the bar editor)
+  data() { return { theme: "auto", ...this._cfg }; }   // an absent theme is shown as "Automatic" (what the card does); subclasses may present other fields differently
+  _put(out, k, v) {                          // write one form value; empty = remove the key; "auto" is not written unless the theme was already there
+    if (v === undefined || v === null || v === "" || (k === "theme" && v === "auto" && !(k in this._cfg))) delete out[k]; else out[k] = v;
+  }
   merge(value) {                             // subclass may map form values back to configuration values
     const out = { ...this._cfg };
-    for (const f of this.schema()) { const v = value[f.name]; if (v === undefined || v === null || v === "") delete out[f.name]; else out[f.name] = v; }
+    for (const f of this.schema()) this._put(out, f.name, value[f.name]);
     return out;
   }
   _sync(dataChanged) {

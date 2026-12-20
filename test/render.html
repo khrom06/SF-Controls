@@ -111,6 +111,9 @@
   for (const t of ["sf-fan-card", "sf-bar-card", "sf-todo-card"]) { const c = { ...SF(t).getStubConfig(sh, Object.keys(sh.states)) }; let ok = true; try { mount(t, c, sh); } catch (e) { ok = false; } check(ok, t + " accepts its own stub"); }
 
   // ================= visual editors (ha-form is stubbed: it is Home Assistant's, here only its inputs/outputs matter) =================
+  { let loads = 0; window.loadCardHelpers = async () => ({ createCardElement: async () => ({ constructor: { getConfigElement: async () => { loads++; } } }) });
+    const probe = customElements.get("sf-fan-card").getConfigElement(); document.body.appendChild(probe); await sleep(30); probe.remove();
+    eq(loads, 1, "opening an editor makes Home Assistant load ha-form / ha-entity-picker (through the Entities card editor)"); }
   customElements.define("ha-form", class extends HTMLElement {});
   const edit = (tag, cfg, h = hass([])) => { const e = SF(tag).getConfigElement(); document.body.appendChild(e); e.setConfig(cfg); e.hass = h; const f = e.querySelector("ha-form"), out = []; e.addEventListener("config-changed", (ev) => out.push(ev.detail.config));
     return { e, f, out, change: (v) => f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: v }, bubbles: true })) }; };
@@ -121,13 +124,18 @@
   ed.change({ entity: "fan.g", name: "" }); eq(ed.out.pop(), { type: "custom:sf-fan-card", entity: "fan.g", language: "de" }, "an emptied optional field is removed");
   ed = edit("sf-todo-card", { entity: "todo.s" }, Object.assign(hass([]), { language: "fr" })); eq(ed.f.schema.map((x) => x.name), ["entity", "title", "theme"], "todo editor fields"); eq(ed.f.schema[0].selector, { entity: { domain: "todo" } }, "todo editor only offers to-do lists");
   eq(ed.f.computeLabel({ name: "title" }), "Titre", "editor label in French"); eq(ed.f.schema[2].selector.select.options.map((o) => o.label), ["Automatique", "Sombre", "Clair"], "theme options translated");
-  ed.change({ entity: "todo.s", title: "Chores", theme: "auto" }); eq(ed.out.pop(), { entity: "todo.s", title: "Chores", theme: "auto" }, "todo editor output");
+  eq(ed.f.data.theme, "auto", "an absent theme is shown as Automatic"); ed.change({ entity: "todo.s", title: "Chores", theme: "auto" }); eq(ed.out.pop(), { entity: "todo.s", title: "Chores" }, "todo editor output: \"auto\" is not written when there was no theme");
+  ed.change({ entity: "todo.s", title: "Chores", theme: "dark" }); eq(ed.out.pop().theme, "dark", "a chosen theme is written"); ed.change({ ...ed.f.data, theme: "auto" }); eq(ed.out.pop().theme, "auto", "a theme already in the configuration is kept, even \"auto\"");
   const rich = [{ entity: "sensor.t", severity: sev, target: 50 }, "sensor.u", { entity: "sensor.a", attribute: "level" }];
   ed = edit("sf-bar-card", { type: "custom:sf-bar-card", title: "Levels", min: 0, max: 50, entities: rich });
   eq(ed.f.data.entities, ["sensor.t", "sensor.u", "sensor.a"], "bar editor lists the entity ids"); eq(ed.f.schema[1].selector, { entity: { multiple: true } }, "bar editor: multiple entity picker");
   ed.change({ ...ed.f.data, entities: ["sensor.a", "sensor.new", "sensor.t"] }); const o1 = ed.out.pop();
   eq(o1.entities, [{ entity: "sensor.a", attribute: "level" }, "sensor.new", { entity: "sensor.t", severity: sev, target: 50 }], "bar editor keeps the rows written as objects (severity, target, attribute), adds new ids as plain strings, follows the new order");
   ed.change({ ...ed.f.data, entities: ["sensor.u"], min: undefined, title: "" }); const o2 = ed.out.pop(); eq([o2.entities, "min" in o2, "title" in o2, o2.max], [["sensor.u"], false, false, 50], "bar editor: removing a row, clearing optional fields");
+  { const dup = [{ entity: "sensor.a", attribute: "x" }, { entity: "sensor.a", attribute: "y" }, "sensor.b"];
+    ed = edit("sf-bar-card", { entities: dup, title: "Old" }); eq(ed.f.data.entities, ["sensor.a", "sensor.a", "sensor.b"], "two rows on one entity are both listed");
+    ed.change({ ...ed.f.data, title: "New" }); eq(ed.out.pop().entities, dup, "changing only the title leaves two rows on the same entity (different attributes) exactly as they were");
+    ed.change({ ...ed.f.data, entities: ["sensor.a", "sensor.b"] }); eq(ed.out.pop().entities, [{ entity: "sensor.a", attribute: "x" }, "sensor.b"], "removing one of two rows on the same entity keeps the first object once"); }
   ed = edit("sf-bar-card", { entity: "sensor.t" }); eq(ed.f.data.entities, ["sensor.t"], "bar editor reads the single `entity` form"); ed.change({ ...ed.f.data, entities: ["sensor.t", "sensor.u"] }); { const o = ed.out.pop(); eq([o.entities, "entity" in o], [["sensor.t", "sensor.u"], false], "bar editor writes `entities` and drops `entity`"); }
   ed = edit("sf-bar-card", { entities: [] }); ed.change({ ...ed.f.data, entities: [] }); eq(ed.out.pop().entities, [], "bar editor: empty list stays valid (welcome message)");
   check(SF("sf-fan-card").getConfigElement() !== SF("sf-fan-card").getConfigElement(), "getConfigElement returns a fresh element each time"); T.i18n(X.i18n.editor, "editor");
@@ -144,6 +152,7 @@
       for (const n of e.shadowRoot.querySelectorAll(".hud *")) { if (![...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())) continue; const fs = parseFloat(getComputedStyle(n).fontSize); check(fs >= 12, e.localName + " text '" + n.textContent.trim().slice(0, 20) + "' is " + fs + "px (< 12px)"); }
     }
     check(q(els[1], '[role=progressbar][aria-label]').length === 1, "bar track has an accessible name"); check(/fan\.f|Living/.test(q(els[0], '[data-act="power"]')[0].getAttribute("aria-label")), "fan power button names the fan");
+    { const e = mount("sf-fan-card", { entity: "fan.f", name: "My desk fan" }, hass([fan()])); eq(q(e, '[data-act="power"]')[0].getAttribute("aria-label"), "My desk fan: ON", "the power button uses the configured name"); }
   }
   // every value that comes from an entity is escaped, numeric attributes included
   { const evil = '5" autofocus onfocus="window.__x=9" data-evil="'; window.__x = 0;

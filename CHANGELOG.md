@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 ### Added
-- **Visual editor for the three cards** (`getConfigElement`), built on Home Assistant's own `ha-form`: entity pickers (only fans for `sf-fan-card`, only to-do lists for `sf-todo-card`, a multi-picker for `sf-bar-card`), name / title, min / max, theme. Labels in the 11 languages. Only the fields shown are written back: severity bands, targets, colours and any other YAML key are kept as they were, and bar rows written as objects stay untouched while their entity remains in the list.
+- **Visual editor for the three cards** (`getConfigElement`), built on Home Assistant's own `ha-form`: entity pickers (only fans for `sf-fan-card`, only to-do lists for `sf-todo-card`, a multi-picker for `sf-bar-card`), name / title, min / max, theme. Labels in the 11 languages. Only the fields shown are written back: severity bands, targets, colours and any other YAML key are kept as they were, and bar rows written as objects stay untouched while their entity remains in the list (two rows on the same entity with different attributes stay two distinct rows).
 - **Welcome message instead of an error:** a card with no entity chosen yet shows "Choose the fan to control" / "Choose the entities to show" / "Choose the to-do list to show" (11 languages), not a configuration error. A wrong domain (a `light.*` in the fan card) still raises the usual error.
 - **The card picker stub points at real entities:** the first available fan, the first percentage sensor, the first to-do list of the installation (never an invented id; empty, hence the welcome message, when there is none).
 
@@ -10,7 +10,8 @@
 - **Entity names follow Home Assistant 2026.11.** The default name became "device + entity" and `friendly_name` is planned for deprecation, so a single helper (`sfName`) now asks `hass.formatEntityName(stateObj)` first (Home Assistant 2026.4+, the function the built-in cards use), then falls back to `friendly_name`, then to the entity id. Used for the fan title, the bar rows and the to-do title; a configured `name` / `title` still wins; a renamed entity is redrawn.
 - **`sf-bar-card`:** a missing entity is now a visible line, "Entity not found: sensor.x" (11 languages), like the other two cards. The "no entities" text is now the welcome message.
 - **Touch and reading:** every button, row and slider is at least 44 px tall (the to-do tick box keeps its 20 px look but has a 48 px tap area); the smallest texts (tags, due dates, section titles, unit) go from 10-11 px to 12 px; text contrast is at least 4.5:1 in both themes: the dark red, the light cyan and the light amber are slightly adjusted, and the dim "unavailable" text no longer uses the faint grey token.
-- Fan power button and the bar's progress track have an accessible name; numeric values taken from entities are escaped like every other value.
+- The editors load Home Assistant's form components (`ha-form`, `ha-entity-picker`) on demand, so they are not empty on a freshly loaded page. An absent `theme` is shown as "Automatic" and "auto" is not written to the YAML unless `theme` was already there.
+- Fan power button name uses the configured `name` first. Fan power button and the bar's progress track have an accessible name; numeric values taken from entities are escaped like every other value.
 
 ### Tests
 - `test/lint.js` checks the colour tokens against the three background stops in both themes (4.5:1) and refuses `--sf-grey` as a text colour. The render tests cover names with and without `formatEntityName`, welcome messages, stubs, the three editors (value in, config out, YAML keys kept), 44 px targets, 12 px text and hostile entity values.
