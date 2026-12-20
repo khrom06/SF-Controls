@@ -1,6 +1,6 @@
 # SF Controls
 
-**The three cards Home Assistant users keep asking for** — a proper **fan** card, a **bar gauge** card and a **to-do** card — in the HUD style of [SF Cards](https://github.com/khrom06/SF-Cards).
+**Three Home Assistant dashboard cards, in the HUD style of [SF Cards](https://github.com/khrom06/SF-Cards): a fan card, a bar-gauge card and a to-do card.** For anyone who wants a nicer fan, level bars or a shopping list on a dashboard, with no YAML needed: pick the entities in the **visual editor** (YAML works too).
 
 [![HACS Default](https://img.shields.io/badge/HACS-default-41BDF5.svg)](https://hacs.xyz)
 [![Live demo](https://img.shields.io/badge/live-demo-00e5ff)](https://khrom06.github.io/SF-Controls/)
@@ -14,16 +14,45 @@
 
 ## Install
 
-1. HACS → search for **SF Controls** → *Download*.
-2. Reload the browser (HACS registers the resource for you).
+### Marketplace (Home Assistant 2026.11 and later) or HACS
 
-<details><summary>Cannot find it in HACS (older version, or not in your catalogue yet)? Add it as a custom repository</summary>
+> On a Home Assistant older than 2026.11 there is no Marketplace: install **HACS** first (see [hacs.xyz](https://hacs.xyz)), then follow the same steps.
 
-HACS → ⋮ → *Custom repositories* → `https://github.com/khrom06/SF-Controls`, category **Dashboard**, then search for it and download as above.
+SF Controls is in the default catalogue, so there is nothing to add by hand:
+
+1. Open **Marketplace** (or **HACS** on older versions).
+2. Search for **SF Controls** and click **Download**.
+3. **Reload your browser** (hard refresh, or close and reopen the Home Assistant app). Home Assistant loads the cards for you.
+
+[![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=khrom06&repository=SF-Controls&category=dashboard)
+
+If your dashboards are in YAML mode, add the resource yourself (the exact URL is shown in **Settings → Dashboards → ⋮ → Resources** once installed):
+
+```yaml
+resources:
+  - url: /hacsfiles/SF-Controls/sf-controls.js
+    type: module
+```
+
+<details><summary>Cannot find it in the Marketplace or HACS (older version, or not in your catalogue yet)? Add it as a custom repository</summary>
+
+Marketplace / HACS → ⋮ → *Custom repositories* → `https://github.com/khrom06/SF-Controls`, category **Dashboard**, then search for it and download as above.
 
 </details>
 
-All cards: light/dark theme (`theme: auto | dark | light`), languages en, fr, es, de, nl, it, pt, pl, ru, zh, ar (RTL for Arabic; `language: xx` forces one), keyboard accessible, no dependencies.
+<details><summary>Manual install</summary>
+
+Download `sf-controls.js` from the [latest release](https://github.com/khrom06/SF-Controls/releases/latest) (or from [`dist/`](dist)), copy it to `/config/www/`, then **Settings → Dashboards → ⋮ → Resources → Add resource**: URL `/local/sf-controls.js`, type **JavaScript module**. Reload your browser.
+
+</details>
+
+Then edit a dashboard → **Add card** → search for **SF**. The new card arrives already pointing at one of your own entities (the first fan, the first percentage sensor, the first to-do list); click it to change it in the visual editor. A card with nothing chosen yet shows a short message ("Choose the entities to show"), never an error.
+
+All cards: a **visual editor** (entity pickers, name or title, theme), light/dark theme (`theme: auto | dark | light`), keyboard accessible with 44 px touch targets, no dependencies.
+
+**Languages:** English, French, Spanish, German, Dutch, Italian, Portuguese, Polish, Russian, Chinese and Arabic (right-to-left), picked from your Home Assistant profile (`language: xx` forces one; English for any other language). All translations were written by Claude (an AI), not by professional translators, and may contain mistakes: corrections are welcome as issues or pull requests.
+
+**Names:** a card shows the name Home Assistant itself shows (`hass.formatEntityName`, Home Assistant 2026.4 and later, so it follows the "device + entity" naming of 2026.11), then the entity's `friendly_name` on older versions, then the entity id. A `name` / `title` you set always wins.
 
 ## `sf-fan-card`
 
@@ -78,10 +107,20 @@ title: Shopping        # optional
 * The list is read with `todo.get_items` on load and after a change, at most once every 3 s, so many state updates cannot cause a query storm.
 * Item text is HTML-escaped.
 
+## Troubleshooting
+
+* **"Custom element doesn't exist: sf-fan-card"** (or `sf-bar-card` / `sf-todo-card`): the file is not loaded. Check **Settings → Dashboards → ⋮ → Resources** for a `sf-controls.js` entry of type *JavaScript module* (the Marketplace / HACS adds it for you, except on YAML-mode dashboards: see above), then hard-refresh the browser. Open the file's URL in a browser tab: it must show JavaScript, not a "404".
+* **Still the old version after an update:** hard-refresh (Ctrl+Shift+R). In the mobile app: **Settings → Companion app → Debugging → Reset frontend cache** (the label can vary with the app version). The browser console prints `SF-CONTROLS v…` when the file loads.
+* **"Entity not found: …"** in a card: the entity id in the configuration does not exist (typo, renamed or deleted entity). Pick it again in the visual editor.
+* **The card says "Choose the fan to control" (or the entities / the to-do list):** nothing is chosen yet. Edit the card and pick an entity.
+* **The to-do card says "Could not read the list":** the `todo.get_items` call failed; check that the integration providing the list is loaded.
+* **Two copies loaded:** the console says "already loaded … this copy is ignored". Remove the duplicate resource.
+* Cards come from the community: Home Assistant does not test or support them. Report problems [here](https://github.com/khrom06/SF-Controls/issues).
+
 ## Tests
 
 ```bash
-./test/run.sh   # build check + 535 render checks in headless Chrome
+./test/run.sh   # build check, lint (incl. colour contrast), 925 render checks in headless Chrome
 ```
 
 ---

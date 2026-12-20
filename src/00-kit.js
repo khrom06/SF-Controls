@@ -1,10 +1,11 @@
-// SF-kit 1.0 — shared design tokens and card base class. The same file ships in every SF-* card repository (keep them identical).
+// SF-kit — design tokens, card base class, entity names and visual-editor base of SF-Controls. Only the COLOUR TOKENS below are canonical for the SF family
+// (identical hex values in every SF-* repository); the rest of this file is specific to this repository and not kept in sync with the others.
 // Visual language: the palette and HUD frame of SF-Cards (https://github.com/khrom06/SF-Cards), so cards from different repos sit side by side.
-const SF_VARS_DARK = `--sf-cyan:#00e5ff; --sf-amber:#ffb300; --sf-red:#ff3355; --sf-green:#2bff88; --sf-grey:#5b6b7d; --sf-text:#cfefff; --sf-dim:#7fa3bd;
-    --sf-cyan-rgb:0 229 255; --sf-amber-rgb:255 179 0; --sf-red-rgb:255 51 85; --sf-green-rgb:43 255 136; --sf-fg-rgb:255 255 255; --sf-strong:#fff;
+const SF_VARS_DARK = `--sf-cyan:#00e5ff; --sf-amber:#ffb300; --sf-red:#ff4d6a; --sf-green:#2bff88; --sf-grey:#5b6b7d; --sf-text:#cfefff; --sf-dim:#7fa3bd;
+    --sf-cyan-rgb:0 229 255; --sf-amber-rgb:255 179 0; --sf-red-rgb:255 77 106; --sf-green-rgb:43 255 136; --sf-fg-rgb:255 255 255; --sf-strong:#fff;
     --sf-bg0:#0d2440; --sf-bg1:#06101d; --sf-bg2:#03080f; --sf-on-accent:#03080f; --sf-violet:#b388ff; --sf-violet-rgb:179 136 255;`;
-const SF_VARS_LIGHT = `--sf-cyan:#00798f; --sf-amber:#a85f00; --sf-red:#c8173d; --sf-green:#08783f; --sf-grey:#52687a; --sf-text:#1c3a4e; --sf-dim:#37536a;
-    --sf-cyan-rgb:0 121 143; --sf-amber-rgb:168 95 0; --sf-red-rgb:200 23 61; --sf-green-rgb:8 120 63; --sf-fg-rgb:4 40 62; --sf-strong:#04141f;
+const SF_VARS_LIGHT = `--sf-cyan:#006f84; --sf-amber:#9a5700; --sf-red:#c8173d; --sf-green:#08783f; --sf-grey:#52687a; --sf-text:#1c3a4e; --sf-dim:#37536a;
+    --sf-cyan-rgb:0 111 132; --sf-amber-rgb:154 87 0; --sf-red-rgb:200 23 61; --sf-green-rgb:8 120 63; --sf-fg-rgb:4 40 62; --sf-strong:#04141f;
     --sf-bg0:#fbfdff; --sf-bg1:#eef5fb; --sf-bg2:#e2edf6; --sf-on-accent:#fff; --sf-violet:#6a3bc4; --sf-violet-rgb:106 59 196;`;
 
 const SF_BASE_CSS = `
@@ -24,16 +25,16 @@ const SF_BASE_CSS = `
   .head { display:flex; align-items:center; gap:10px; margin-bottom:14px; font-family:Orbitron, ui-sans-serif, sans-serif; font-weight:700;
     font-size:12px; letter-spacing:.22em; text-transform:uppercase; color:var(--sf-cyan); }
   .head .grow { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .head .tag { font-size:10px; letter-spacing:.12em; padding:2px 8px; border-radius:20px; border:1px solid currentColor; }
+  .head .tag { font-size:12px; letter-spacing:.12em; padding:2px 8px; border-radius:20px; border:1px solid currentColor; }
   .tag.ok { color:var(--sf-green); } .tag.warn { color:var(--sf-amber); } .tag.bad { color:var(--sf-red); }
   .empty { padding:18px 6px; text-align:center; color:var(--sf-dim); letter-spacing:.08em; }
   .err { color:var(--sf-red); padding:10px; border:1px dashed var(--sf-red); border-radius:8px; }
   [data-act] { cursor:pointer; }
   [data-act]:focus-visible, button:focus-visible, input:focus-visible { outline:2px solid var(--sf-cyan); outline-offset:2px; border-radius:6px; }
   button { font:inherit; color:inherit; background:rgb(var(--sf-cyan-rgb) / .1); border:1px solid rgb(var(--sf-cyan-rgb) / .35);
-    border-radius:8px; padding:6px 12px; cursor:pointer; }
+    border-radius:8px; padding:6px 12px; cursor:pointer; min-height:44px; min-width:44px; }
   button:hover { background:rgb(var(--sf-cyan-rgb) / .2); }
-  @media (pointer: coarse) { button, .row { min-height:40px; } }
+  .row { min-height:44px; }   /* every tap target is at least 44 x 44 px (WCAG 2.5.5 / Apple HIG) */
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; } }
 `;
 
@@ -55,7 +56,24 @@ const sfAge = (sec) => {
   const h = Math.floor(m / 60); if (h < 48) return h + " h " + String(m % 60).padStart(2, "0");
   return Math.floor(h / 24) + " d " + (h % 24) + " h";
 };
-const sfName = (st, id) => (st && st.attributes && st.attributes.friendly_name) || id;
+// Display name of an entity. Home Assistant 2026.11 changed the default name to "device + entity" and plans to deprecate the `friendly_name`
+// attribute, so the name is asked to the frontend first: hass.formatEntityName(stateObj) (added in 2026.4, same function as the built-in cards;
+// without a `name` argument it returns the default name the built-in cards show). Older frontends do not have it: friendly_name, then the entity id.
+const sfName = (hass, id) => {
+  const st = hass && hass.states && hass.states[id];
+  if (st && typeof hass.formatEntityName === "function") {
+    try { const n = hass.formatEntityName(st); if (typeof n === "string" && n.trim()) return n.trim(); } catch (e) { /* unexpected frontend: use the fallbacks below */ }
+  }
+  const f = st && st.attributes && st.attributes.friendly_name;
+  return typeof f === "string" && f.trim() ? f.trim() : String(id);
+};
+// Card picker: the stub configuration points at a REAL entity of this installation. `entities` is what Home Assistant passes to getStubConfig
+// (entity ids); with no hass or no list, hass.states is searched. `want(id, state)` filters; the first available match wins, else the first match.
+const sfPick = (hass, entities, domain, want) => {
+  const states = (hass && hass.states) || {}, ids = Array.isArray(entities) && entities.length ? entities : Object.keys(states);
+  const ok = ids.filter((id) => typeof id === "string" && id.startsWith(domain + ".") && states[id] && (!want || want(id, states[id])));
+  return ok.find((id) => states[id].state !== "unavailable" && states[id].state !== "unknown") || ok[0] || "";
+};
 const sfMoreInfo = (el, entityId) => el.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
 
 // Base class. Subclasses provide: normalize(config) -> config, signature() -> string (cheap; the card re-renders only when it changes),
@@ -95,4 +113,72 @@ const sfRegister = (tag, cls, name, description) => {
   if (!customElements.get(tag)) customElements.define(tag, cls);
   window.customCards = window.customCards || [];
   if (!window.customCards.some((c) => c.type === tag)) window.customCards.push({ type: tag, name, description, preview: false });
+};
+
+// Loads Home Assistant's form components (ha-form, ha-entity-picker), which the frontend only loads on demand: opening a card's editor
+// with the Entities card's editor makes it load them. Same technique as SF-Cards. Without them the editor would stay empty on a fresh page.
+let _sfFormReady;
+const sfLoadHaForm = () => {
+  if (!_sfFormReady) _sfFormReady = (async () => {
+    try {
+      if (customElements.get("ha-form") && customElements.get("ha-entity-picker")) return;
+      const helpers = await window.loadCardHelpers();
+      const c = await helpers.createCardElement({ type: "entities", entities: [] });
+      await c.constructor.getConfigElement();
+    } catch (e) { /* the form appears as soon as Home Assistant has loaded its components */ }
+  })();
+  return _sfFormReady;
+};
+
+// ---- visual editor ---------------------------------------------------------------------------------------------------------------------------
+// Labels of the editor fields (the editor is built on Home Assistant's own <ha-form>, which supplies the entity pickers and inputs).
+const SF_ED_I18N = {
+  en: { entity: "Entity", entities: "Entities", name: "Name", title: "Title", theme: "Theme", min: "Minimum", max: "Maximum", auto: "Automatic", dark: "Dark", light: "Light" },
+  fr: { entity: "Entité", entities: "Entités", name: "Nom", title: "Titre", theme: "Thème", min: "Minimum", max: "Maximum", auto: "Automatique", dark: "Sombre", light: "Clair" },
+  de: { entity: "Entität", entities: "Entitäten", name: "Name", title: "Titel", theme: "Design", min: "Minimum", max: "Maximum", auto: "Automatisch", dark: "Dunkel", light: "Hell" },
+  es: { entity: "Entidad", entities: "Entidades", name: "Nombre", title: "Título", theme: "Tema", min: "Mínimo", max: "Máximo", auto: "Automático", dark: "Oscuro", light: "Claro" },
+  nl: { entity: "Entiteit", entities: "Entiteiten", name: "Naam", title: "Titel", theme: "Thema", min: "Minimum", max: "Maximum", auto: "Automatisch", dark: "Donker", light: "Licht" },
+  it: { entity: "Entità", entities: "Entità", name: "Nome", title: "Titolo", theme: "Tema", min: "Minimo", max: "Massimo", auto: "Automatico", dark: "Scuro", light: "Chiaro" },
+  pt: { entity: "Entidade", entities: "Entidades", name: "Nome", title: "Título", theme: "Tema", min: "Mínimo", max: "Máximo", auto: "Automático", dark: "Escuro", light: "Claro" },
+  pl: { entity: "Encja", entities: "Encje", name: "Nazwa", title: "Tytuł", theme: "Motyw", min: "Minimum", max: "Maksimum", auto: "Automatyczny", dark: "Ciemny", light: "Jasny" },
+  ru: { entity: "Сущность", entities: "Сущности", name: "Название", title: "Заголовок", theme: "Тема", min: "Минимум", max: "Максимум", auto: "Автоматически", dark: "Тёмная", light: "Светлая" },
+  zh: { entity: "实体", entities: "实体", name: "名称", title: "标题", theme: "主题", min: "最小值", max: "最大值", auto: "自动", dark: "深色", light: "浅色" },
+  ar: { entity: "الكيان", entities: "الكيانات", name: "الاسم", title: "العنوان", theme: "السمة", min: "الحد الأدنى", max: "الحد الأقصى", auto: "تلقائي", dark: "داكن", light: "فاتح" },
+};
+const sfThemeField = (L) => ({ name: "theme", selector: { select: { mode: "dropdown", options: ["auto", "dark", "light"].map((v) => ({ value: v, label: sfT(SF_ED_I18N, L, v) })) } } });
+
+// Base class of the editors: one <ha-form> described by schema(). Only the fields named in the schema are written back; every other key of the
+// configuration (severity bands, targets, language…) is kept exactly as it was, so opening the editor never loses what was typed in YAML.
+class SFEditor extends HTMLElement {
+  constructor() { super(); this._cfg = {}; this._hass = null; this._form = null; this._lang = null; }
+  connectedCallback() { sfLoadHaForm(); }
+  setConfig(c) { this._cfg = { ...c }; this._sync(true); }
+  set hass(h) { this._hass = h; this._sync(false); }
+  get hass() { return this._hass; }
+  schema() { return []; }                    // subclass: ha-form schema, labels are the field names (translated by computeLabel)
+  data() { return { theme: "auto", ...this._cfg }; }   // an absent theme is shown as "Automatic" (what the card does); subclasses may present other fields differently
+  _put(out, k, v) {                          // write one form value; empty = remove the key; "auto" is not written unless the theme was already there
+    if (v === undefined || v === null || v === "" || (k === "theme" && v === "auto" && !(k in this._cfg))) delete out[k]; else out[k] = v;
+  }
+  merge(value) {                             // subclass may map form values back to configuration values
+    const out = { ...this._cfg };
+    for (const f of this.schema()) this._put(out, f.name, value[f.name]);
+    return out;
+  }
+  _sync(dataChanged) {
+    if (!this._form) { this._form = document.createElement("ha-form"); this._form.addEventListener("value-changed", (ev) => this._changed(ev)); this.appendChild(this._form); dataChanged = true; }
+    const f = this._form, L = sfLang(this._hass);
+    if (this._lang !== L) { this._lang = L; f.computeLabel = (s) => sfT(SF_ED_I18N, L, s.name); f.schema = this.schema(); }
+    f.hass = this._hass;
+    if (dataChanged) f.data = this.data();
+  }
+  _changed(ev) {
+    ev.stopPropagation();
+    this._cfg = this.merge((ev.detail && ev.detail.value) || {});
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._cfg }, bubbles: true, composed: true }));
+  }
+}
+const sfRegisterEditor = (cardClass, tag, editorClass) => {
+  if (!customElements.get(tag)) customElements.define(tag, editorClass);
+  cardClass.getConfigElement = () => document.createElement(tag);
 };

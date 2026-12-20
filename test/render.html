@@ -36,22 +36,22 @@
   el = mount("sf-fan-card", { entity: "fan.f" }, hass([fan({ preset_modes: undefined, oscillating: undefined, direction: undefined, supported_features: 1 })])); check(q(el, '[data-act="preset"]').length === 0 && q(el, '[data-act="osc"]').length === 0, "controls the fan lacks are hidden");
   el = mount("sf-fan-card", { entity: "fan.f" }, hass([fan({}, "unavailable")])); check(text(el).includes("Unavailable") && q(el, ".dis").length > 0, "unavailable state");
   el = mount("sf-fan-card", { entity: "fan.nope" }, hass([])); check(text(el).includes("Entity not found"), "missing entity");
-  for (const bad of [{ entity: "light.x" }, {}, { entity: 5 }]) { let t = false; try { mount("sf-fan-card", bad); } catch (e) { t = true; } check(t, "fan rejects " + JSON.stringify(bad)); }
+  for (const bad of [{ entity: "light.x" }, { entity: 5 }]) { let t = false; try { mount("sf-fan-card", bad); } catch (e) { t = true; } check(t, "fan rejects " + JSON.stringify(bad)); }
   // a state update while the finger is on the slider must not rebuild it
   el = mount("sf-fan-card", { entity: "fan.f" }, hass([fan()])); const sl2 = q(el, "#sl")[0]; sl2.dispatchEvent(new Event("pointerdown", { bubbles: true })); el.hass = hass([fan({ percentage: 100 })]); check(q(el, "#sl")[0] === sl2, "slider kept during drag");
 
   // ================= bar =================
   h = hass([state("sensor.t", 72.46, { friendly_name: "Tank <i>1</i>", unit_of_measurement: "%" }), state("sensor.u", "unavailable", { friendly_name: "Dead" }), state("sensor.a", 5, { level: "42.5" })]);
   el = mount("sf-bar-card", { title: "Levels", entities: [{ entity: "sensor.t", severity: sev, target: 50 }, "sensor.u", "sensor.ghost", { entity: "sensor.a", attribute: "level", unit: "L", min: 0, max: 50, decimals: 2 }] }, h);
-  eq(q(el, ".row").length, 4, "4 rows"); check(text(el).includes("72 %") || text(el).includes("72.5 %") || text(el).includes("72 "), "value + unit from the entity: " + text(el));
+  eq(q(el, ".row").length + q(el, ".err").length, 4, "4 rows (a missing entity is an error line)"); check(text(el).includes("72 %") || text(el).includes("72.5 %") || text(el).includes("72 "), "value + unit from the entity: " + text(el));
   check(q(el, ".fill")[0].style.width === "72.5%" || q(el, ".fill")[0].style.width === "72.4%" || q(el, ".fill")[0].style.width === "72.5%", "fill width = 72.x %: " + q(el, ".fill")[0].style.width);
   check(q(el, ".fill")[0].getAttribute("style").includes("--sf-amber"), "severity colour applied (72 -> amber)"); check(q(el, ".tick").length === 1, "target marker");
-  check(text(el).includes("Not found") && text(el).includes("unavailable"), "missing and unavailable shown as text"); check(text(el).includes("42.50 L"), "attribute + decimals + custom unit: " + text(el));
+  check(text(el).includes("Entity not found: sensor.ghost") && text(el).includes("unavailable"), "missing and unavailable shown as text"); check(text(el).includes("42.50 L"), "attribute + decimals + custom unit: " + text(el));
   check(!el.shadowRoot.querySelector("i:not(.tick):not(.c)"), "names escaped"); check(!text(el).includes("NaN"), "no NaN");
   let got; el.addEventListener("hass-more-info", (e) => { got = e.detail.entityId; }); q(el, ".row")[0].click(); eq(got, "sensor.t", "row opens more-info");
   window.__x = 0; el = mount("sf-bar-card", { entities: [{ entity: "sensor.t", color: '#fff" onmouseover="window.__x=1" data-x="', severity: [{ from: 0, color: '#fff"><img src=x onerror="window.__x=2">' }] }, { entity: "sensor.t", color: "red;background:url(//x)" }] }, hass([state("sensor.t", 50)]));
   check(!el.shadowRoot.querySelector("img, [onmouseover], [data-x]"), "a hostile colour in the configuration injects no element or attribute"); check([...q(el, ".fill")].every((f) => /^width:[\d.]+%;--col:var\(--sf-cyan\)$/.test(f.getAttribute("style"))), "hostile colours fall back to the default colour");
-  el = mount("sf-bar-card", { entities: [] }, hass([])); check(text(el).includes("No entities"), "empty config message");
+  el = mount("sf-bar-card", { entities: [] }, hass([])); check(text(el).includes("Choose the entities to show") && !text(el).includes("entities:"), "empty config: a welcome message, not pseudo-YAML");
   el = mount("sf-bar-card", { entity: "sensor.t", min: 0, max: 0 }, h); check(q(el, ".fill")[0].style.width === "0%", "min == max does not break");
   el = mount("sf-bar-card", { entity: "sensor.t" }, hass([state("sensor.t", 50)])); check(!el.shadowRoot.querySelector(".head"), "no header when there is no title");
 
@@ -76,6 +76,89 @@
   el = mount("sf-todo-card", { entity: "todo.nope" }, hass([])); check(text(el).includes("Entity not found"), "missing entity");
   let t2 = false; try { mount("sf-todo-card", { entity: "sensor.x" }); } catch (e) { t2 = true; } check(t2, "todo rejects non-todo entity");
   el = mount("sf-todo-card", { entity: "todo.s" }, Object.assign(hass([state("todo.s", 0)], { wsResult: () => ({ response: { "todo.s": { items: [] } } }) }), { language: "fr" })); await sleep(60); check(text(el).includes("Rien à faire"), "French empty state");
+  // ================= names: hass.formatEntityName when it exists, else friendly_name, else the entity id =================
+  const nm = (extra = {}, a = { friendly_name: "Plain name" }) => hass([state("fan.f", "on", a)], extra);
+  eq(X.sfName(nm(), "fan.f"), "Plain name", "no formatEntityName -> friendly_name");
+  eq(X.sfName(nm({ formatEntityName: (st) => "Thermostat Temperature" }), "fan.f"), "Thermostat Temperature", "formatEntityName wins when available");
+  eq(X.sfName(nm({ formatEntityName: () => "" }), "fan.f"), "Plain name", "empty formatEntityName result -> friendly_name");
+  eq(X.sfName(nm({ formatEntityName: () => { throw new Error("x"); } }), "fan.f"), "Plain name", "throwing formatEntityName -> friendly_name");
+  eq(X.sfName(nm({}, {}), "fan.f"), "fan.f", "no friendly_name -> entity id"); eq(X.sfName(nm(), "fan.ghost"), "fan.ghost", "unknown entity -> id");
+  { let args; const fe = (...a) => { args = a; return "Kitchen Fan <i>"; };
+    el = mount("sf-fan-card", { entity: "fan.f" }, nm({ formatEntityName: fe }));
+    check(text(el).includes("Kitchen Fan") && !el.shadowRoot.querySelector("i:not(.c)"), "fan title uses formatEntityName, escaped"); eq([args.length, args[0].entity_id], [1, "fan.f"], "called with the state object only (the default name, like the built-in cards)");
+    el = mount("sf-fan-card", { entity: "fan.f", name: "Mine" }, nm({ formatEntityName: fe })); check(text(el).includes("Mine") && !text(el).includes("Kitchen Fan"), "a configured name still wins");
+    el = mount("sf-fan-card", { entity: "fan.f" }, nm()); check(text(el).includes("Plain name"), "fan title falls back to friendly_name");
+    el.hass = nm({ formatEntityName: () => "Renamed" }); check(text(el).includes("Renamed"), "a renamed entity is redrawn");
+    el = mount("sf-bar-card", { entity: "fan.f" }, nm({ formatEntityName: fe })); check(text(el).includes("Kitchen Fan"), "bar row name uses formatEntityName");
+    el = mount("sf-todo-card", { entity: "todo.s" }, hass([state("todo.s", 0, { friendly_name: "Old" })], { formatEntityName: () => "New list", wsResult: () => ({ response: { "todo.s": { items: [] } } }) })); check(text(el).includes("New list") && !text(el).includes("Old"), "todo title uses formatEntityName"); }
+
+  // ================= a card with nothing chosen yet greets the user =================
+  for (const [tag, word] of [["sf-fan-card", "Choose the fan"], ["sf-todo-card", "Choose the to-do list"], ["sf-bar-card", "Choose the entities"]]) {
+    for (const cfg of [{}, { entity: "" }, ...(tag === "sf-bar-card" ? [{ entities: [] }] : [])]) { el = mount(tag, cfg, hass([])); check(text(el).includes(word) && !text(el).includes("entity:") && !q(el, ".err").length, tag + " welcome for " + JSON.stringify(cfg) + ": " + text(el)); }
+    el = mount(tag, {}, Object.assign(hass([]), { language: "fr" })); check(/Choisissez/.test(text(el)), tag + " welcome in French: " + text(el));
+  }
+  eq(mount("sf-bar-card", { entity: "sensor.ghost" }, hass([])).shadowRoot.querySelector(".hud").textContent.trim(), "Entity not found: sensor.ghost", "bar: a missing entity says so");
+
+  // ================= card picker stub: real entities of this installation =================
+  const sh = hass([state("light.a", "on"), state("fan.dead", "unavailable"), state("fan.real", "off"), state("sensor.temp", 21, { unit_of_measurement: "°C" }), state("sensor.batt", 80, { unit_of_measurement: "%" }), state("todo.chores", 0)]);
+  const SF = (t) => customElements.get(t);
+  eq(SF("sf-fan-card").getStubConfig(sh, Object.keys(sh.states)), { entity: "fan.real" }, "fan stub: first AVAILABLE fan");
+  eq(SF("sf-bar-card").getStubConfig(sh, Object.keys(sh.states)), { entities: ["sensor.batt"] }, "bar stub: first percentage sensor");
+  eq(SF("sf-todo-card").getStubConfig(sh, Object.keys(sh.states)), { entity: "todo.chores" }, "todo stub: first to-do list");
+  eq(SF("sf-fan-card").getStubConfig(sh, ["fan.ghost", "fan.real"]), { entity: "fan.real" }, "stub ignores ids that have no state");
+  eq(SF("sf-fan-card").getStubConfig(sh), { entity: "fan.real" }, "stub works without the entity list");
+  eq([SF("sf-fan-card").getStubConfig(hass([])), SF("sf-todo-card").getStubConfig(undefined), SF("sf-bar-card").getStubConfig(hass([]))], [{ entity: "" }, { entity: "" }, { entities: [] }], "stub without any matching entity: empty, never a made-up id");
+  for (const t of ["sf-fan-card", "sf-bar-card", "sf-todo-card"]) { const c = { ...SF(t).getStubConfig(sh, Object.keys(sh.states)) }; let ok = true; try { mount(t, c, sh); } catch (e) { ok = false; } check(ok, t + " accepts its own stub"); }
+
+  // ================= visual editors (ha-form is stubbed: it is Home Assistant's, here only its inputs/outputs matter) =================
+  { let loads = 0; window.loadCardHelpers = async () => ({ createCardElement: async () => ({ constructor: { getConfigElement: async () => { loads++; } } }) });
+    const probe = customElements.get("sf-fan-card").getConfigElement(); document.body.appendChild(probe); await sleep(30); probe.remove();
+    eq(loads, 1, "opening an editor makes Home Assistant load ha-form / ha-entity-picker (through the Entities card editor)"); }
+  customElements.define("ha-form", class extends HTMLElement {});
+  const edit = (tag, cfg, h = hass([])) => { const e = SF(tag).getConfigElement(); document.body.appendChild(e); e.setConfig(cfg); e.hass = h; const f = e.querySelector("ha-form"), out = []; e.addEventListener("config-changed", (ev) => out.push(ev.detail.config));
+    return { e, f, out, change: (v) => f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: v }, bubbles: true })) }; };
+  let ed = edit("sf-fan-card", { type: "custom:sf-fan-card", entity: "fan.f", language: "de" });
+  eq(ed.f.schema.map((x) => x.name), ["entity", "name", "theme"], "fan editor fields"); eq(ed.f.schema[0].selector, { entity: { domain: "fan" } }, "fan editor only offers fans"); eq(ed.f.data.entity, "fan.f", "fan editor shows the configuration");
+  eq(ed.f.computeLabel({ name: "entity" }), "Entity", "label in English"); ed.change({ entity: "fan.g", name: "Desk", theme: "light" });
+  eq(ed.out.pop(), { type: "custom:sf-fan-card", entity: "fan.g", language: "de", name: "Desk", theme: "light" }, "fan editor writes the chosen values and keeps the other keys");
+  ed.change({ entity: "fan.g", name: "" }); eq(ed.out.pop(), { type: "custom:sf-fan-card", entity: "fan.g", language: "de" }, "an emptied optional field is removed");
+  ed = edit("sf-todo-card", { entity: "todo.s" }, Object.assign(hass([]), { language: "fr" })); eq(ed.f.schema.map((x) => x.name), ["entity", "title", "theme"], "todo editor fields"); eq(ed.f.schema[0].selector, { entity: { domain: "todo" } }, "todo editor only offers to-do lists");
+  eq(ed.f.computeLabel({ name: "title" }), "Titre", "editor label in French"); eq(ed.f.schema[2].selector.select.options.map((o) => o.label), ["Automatique", "Sombre", "Clair"], "theme options translated");
+  eq(ed.f.data.theme, "auto", "an absent theme is shown as Automatic"); ed.change({ entity: "todo.s", title: "Chores", theme: "auto" }); eq(ed.out.pop(), { entity: "todo.s", title: "Chores" }, "todo editor output: \"auto\" is not written when there was no theme");
+  ed.change({ entity: "todo.s", title: "Chores", theme: "dark" }); eq(ed.out.pop().theme, "dark", "a chosen theme is written"); ed.change({ ...ed.f.data, theme: "auto" }); eq(ed.out.pop().theme, "auto", "a theme already in the configuration is kept, even \"auto\"");
+  const rich = [{ entity: "sensor.t", severity: sev, target: 50 }, "sensor.u", { entity: "sensor.a", attribute: "level" }];
+  ed = edit("sf-bar-card", { type: "custom:sf-bar-card", title: "Levels", min: 0, max: 50, entities: rich });
+  eq(ed.f.data.entities, ["sensor.t", "sensor.u", "sensor.a"], "bar editor lists the entity ids"); eq(ed.f.schema[1].selector, { entity: { multiple: true } }, "bar editor: multiple entity picker");
+  ed.change({ ...ed.f.data, entities: ["sensor.a", "sensor.new", "sensor.t"] }); const o1 = ed.out.pop();
+  eq(o1.entities, [{ entity: "sensor.a", attribute: "level" }, "sensor.new", { entity: "sensor.t", severity: sev, target: 50 }], "bar editor keeps the rows written as objects (severity, target, attribute), adds new ids as plain strings, follows the new order");
+  ed.change({ ...ed.f.data, entities: ["sensor.u"], min: undefined, title: "" }); const o2 = ed.out.pop(); eq([o2.entities, "min" in o2, "title" in o2, o2.max], [["sensor.u"], false, false, 50], "bar editor: removing a row, clearing optional fields");
+  { const dup = [{ entity: "sensor.a", attribute: "x" }, { entity: "sensor.a", attribute: "y" }, "sensor.b"];
+    ed = edit("sf-bar-card", { entities: dup, title: "Old" }); eq(ed.f.data.entities, ["sensor.a", "sensor.a", "sensor.b"], "two rows on one entity are both listed");
+    ed.change({ ...ed.f.data, title: "New" }); eq(ed.out.pop().entities, dup, "changing only the title leaves two rows on the same entity (different attributes) exactly as they were");
+    ed.change({ ...ed.f.data, entities: ["sensor.a", "sensor.b"] }); eq(ed.out.pop().entities, [{ entity: "sensor.a", attribute: "x" }, "sensor.b"], "removing one of two rows on the same entity keeps the first object once"); }
+  ed = edit("sf-bar-card", { entity: "sensor.t" }); eq(ed.f.data.entities, ["sensor.t"], "bar editor reads the single `entity` form"); ed.change({ ...ed.f.data, entities: ["sensor.t", "sensor.u"] }); { const o = ed.out.pop(); eq([o.entities, "entity" in o], [["sensor.t", "sensor.u"], false], "bar editor writes `entities` and drops `entity`"); }
+  ed = edit("sf-bar-card", { entities: [] }); ed.change({ ...ed.f.data, entities: [] }); eq(ed.out.pop().entities, [], "bar editor: empty list stays valid (welcome message)");
+  check(SF("sf-fan-card").getConfigElement() !== SF("sf-fan-card").getConfigElement(), "getConfigElement returns a fresh element each time"); T.i18n(X.i18n.editor, "editor");
+
+  // ================= accessibility and touch =================
+  { const els = [mount("sf-fan-card", { entity: "fan.f" }, hass([fan()])), mount("sf-bar-card", { entity: "sensor.t", target: 50 }, h)];
+    items = [{ uid: "u1", summary: "Milk", status: "needs_action", due: "2026-12-24" }, { uid: "u3", summary: "Bread", status: "completed" }];
+    const td = mount("sf-todo-card", { entity: "todo.s" }, th); await sleep(60); q(td, '[data-act="showdone"]')[0].click(); els.push(td);
+    for (const e of els) {
+      for (const b of e.shadowRoot.querySelectorAll("button, [data-act][role=button], input[type=range], input[type=text]")) {
+        const r = b.getBoundingClientRect(), cs = getComputedStyle(b), box = b.classList.contains("bx") ? parseFloat(getComputedStyle(b, "::after").width) : 0;
+        check((r.height >= 43.5 || box >= 44) && (r.width >= 43.5 || box >= 44 || b.type === "range" || b.type === "text"), e.localName + " target " + (b.className || b.id || b.dataset.act || b.tagName) + " is " + Math.round(r.width) + "x" + Math.round(r.height) + " (tap area " + box + ") < 44 px");
+      }
+      for (const n of e.shadowRoot.querySelectorAll(".hud *")) { if (![...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())) continue; const fs = parseFloat(getComputedStyle(n).fontSize); check(fs >= 12, e.localName + " text '" + n.textContent.trim().slice(0, 20) + "' is " + fs + "px (< 12px)"); }
+    }
+    check(q(els[1], '[role=progressbar][aria-label]').length === 1, "bar track has an accessible name"); check(/fan\.f|Living/.test(q(els[0], '[data-act="power"]')[0].getAttribute("aria-label")), "fan power button names the fan");
+    { const e = mount("sf-fan-card", { entity: "fan.f", name: "My desk fan" }, hass([fan()])); eq(q(e, '[data-act="power"]')[0].getAttribute("aria-label"), "My desk fan: ON", "the power button uses the configured name"); }
+  }
+  // every value that comes from an entity is escaped, numeric attributes included
+  { const evil = '5" autofocus onfocus="window.__x=9" data-evil="'; window.__x = 0;
+    const e1 = mount("sf-fan-card", { entity: "fan.f" }, hass([fan({ percentage: evil, percentage_step: evil, preset_modes: [evil, "<img src=x onerror=window.__x=8>"], preset_mode: evil })]));
+    const e2 = mount("sf-bar-card", { entities: [{ entity: "sensor.t", min: evil, max: evil, target: evil, decimals: evil }] }, hass([state("sensor.t", evil, { friendly_name: evil, unit_of_measurement: evil })]));
+    for (const e of [e1, e2]) check(!e.shadowRoot.querySelector("[data-evil], [onfocus], img"), e.localName + ": hostile entity values inject no attribute or element"); }
   T.i18n(X.i18n.fan, "fan"); T.i18n(X.i18n.bar, "bar"); T.i18n(X.i18n.todo, "todo");
   for (const [lang, word] of [["ar", "إيقاف"], ["zh", "关"], ["ru", "ВЫКЛ"], ["nl", "UIT"], ["it", "SPENTO"], ["pt", "DESLIGADO"], ["pl", "WYŁ."]]) {
     const e = mount("sf-fan-card", { entity: "fan.f", language: lang }, hass([fan({}, "off")])); check(text(e).includes(word), "fan language option " + lang + ": " + text(e));
