@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-20
 ### Added
 - **Visual editor for the three cards** (`getConfigElement`), built on Home Assistant's own `ha-form`: entity pickers (only fans for `sf-fan-card`, only to-do lists for `sf-todo-card`, a multi-picker for `sf-bar-card`), name / title, min / max, theme. Labels in the 11 languages. Only the fields shown are written back: severity bands, targets, colours and any other YAML key are kept as they were, and bar rows written as objects stay untouched while their entity remains in the list (two rows on the same entity with different attributes stay two distinct rows).
 - **Welcome message instead of an error:** a card with no entity chosen yet shows "Choose the fan to control" / "Choose the entities to show" / "Choose the to-do list to show" (11 languages), not a configuration error. A wrong domain (a `light.*` in the fan card) still raises the usual error.
