@@ -25,8 +25,8 @@
   const fan = (a = {}, s = "on") => state("fan.f", s, { friendly_name: "Living <b>fan</b>", percentage: 60, percentage_step: 20, preset_modes: ["auto", "sleep"], preset_mode: "auto", oscillating: false, direction: "forward", supported_features: 15, ...a });
   let h = hass([fan()]), el = mount("sf-fan-card", { entity: "fan.f" }, h);
   check(q(el, ".blade").length === 3, "3 blades"); check(q(el, ".rotor.spin").length === 1, "spinning when on"); check(text(el).includes("Living") && !el.shadowRoot.querySelector("b"), "name escaped");
-  eq(q(el, "#sl")[0].step, "20", "slider uses the fan's percentage_step");
-  const sl = q(el, "#sl")[0]; sl.value = "40"; ev(sl, "input"); check(text(el).includes("40%"), "label follows the slider while dragging");
+  eq([q(el, "#sl")[0].max, q(el, "#sl")[0].value], ["5", "3"], "slider: one notch per speed (percentage_step 20 = 5 speeds, 60 % = the third)");
+  const sl = q(el, "#sl")[0]; sl.value = "2"; ev(sl, "input"); check(text(el).includes("40%"), "label follows the slider while dragging");
   ev(sl, "change"); eq(h.calls.pop(), { d: "fan", s: "set_percentage", data: { entity_id: "fan.f", percentage: 40 } }, "slider -> set_percentage");
   sl.value = "0"; ev(sl, "change"); eq(h.calls.pop().s, "turn_off", "slider to 0 -> turn_off");
   q(el, '[data-act="preset"][data-m="sleep"]')[0].click(); eq(h.calls.pop(), { d: "fan", s: "set_preset_mode", data: { entity_id: "fan.f", preset_mode: "sleep" } }, "preset");
@@ -39,6 +39,31 @@
   for (const bad of [{ entity: "light.x" }, { entity: 5 }]) { let t = false; try { mount("sf-fan-card", bad); } catch (e) { t = true; } check(t, "fan rejects " + JSON.stringify(bad)); }
   // a state update while the finger is on the slider must not rebuild it
   el = mount("sf-fan-card", { entity: "fan.f" }, hass([fan()])); const sl2 = q(el, "#sl")[0]; sl2.dispatchEvent(new Event("pointerdown", { bubbles: true })); el.hass = hass([fan({ percentage: 100 })]); check(q(el, "#sl")[0] === sl2, "slider kept during drag");
+
+  // Home Assistant turns a percentage into a speed with ceil(pct * N / 100), and shows speed i as floor(i * 100 / N) %: every speed must be reachable
+  for (const N of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 16, 33, 100]) for (let i = 1; i <= N; i++) { const p = X.fanPct(i, X.fanSteps(100 / N)); if (Math.ceil(p * N / 100 - 1e-9) !== i || X.fanNotch(p, N) !== i) check(false, `fan with ${N} speeds: notch ${i} sends ${p} %`); }
+  { const hh = hass([fan({ percentage: 100, percentage_step: 33.333333333333336 })]), e = mount("sf-fan-card", { entity: "fan.f" }, hh), s = q(e, "#sl")[0]; eq([s.max, s.value], ["3", "3"], "3 speeds at 100 %: the slider is at the end"); s.value = "2"; ev(s, "change"); eq(hh.calls.pop().data.percentage, 66, "3 speeds: the middle one is sent as 66 % (67 % would be the third)"); eq(s.getAttribute("aria-valuetext"), "100 %", "slider: percentage read out"); }
+  // the page is scrolled from the slider: the browser cancels the pointer, the card must come back to the real state
+  { const e = mount("sf-fan-card", { entity: "fan.f" }, hass([fan()])), s = q(e, "#sl")[0]; s.dispatchEvent(new Event("pointerdown", { bubbles: true })); s.value = "1"; ev(s, "input"); e.hass = hass([fan({ percentage: 80 }, "off")]); s.dispatchEvent(new Event("pointercancel", { bubbles: true })); await sleep(20); check(text(e).includes("80%") && text(e).includes("OFF"), "cancelled drag: " + text(e)); }
+  // Home Assistant refuses: say it, and come back to the real state
+  { const hh = hass([fan()], { callService: () => Promise.reject(new Error("Fan <b>offline</b>")) }), e = mount("sf-fan-card", { entity: "fan.f" }, hh), s = q(e, "#sl")[0]; s.value = "1"; ev(s, "input"); ev(s, "change"); await sleep(30);
+    check(/refused.*Fan <b>offline/.test(text(e)) && !q(e, ".msg b").length, "a refused command is said, escaped: " + text(e)); eq(q(e, "#sl")[0].value, "3", "a refused command: the slider goes back"); eq(q(e, "[role=alert]").length, 1, "refusal announced"); }
+  { const e = mount("sf-fan-card", { entity: "fan.f" }, hass([fan({}, "unavailable")])); check([...q(e, "button, input")].every((b) => b.disabled), "unavailable: the keyboard cannot use the buttons either"); }
+  // attributes that are objects never throw in the hass setter
+  { const odd = JSON.parse('{"toString":1,"valueOf":1}'); let ok = true; try { mount("sf-fan-card", { entity: "fan.f" }, hass([fan({ percentage: odd, oscillating: odd, direction: odd })])); mount("sf-bar-card", { entities: [{ entity: "sensor.o", attribute: "x" }] }, hass([state("sensor.o", 1, { x: odd })])); } catch (e) { ok = false; } check(ok, "object attributes do not throw"); }
+
+  // ================= shared base: focus, language, look =================
+  const focused = (e) => e.shadowRoot.activeElement;
+  { const e = mount("sf-fan-card", { entity: "fan.f" }, hass([fan()])); q(e, '[data-m="sleep"]')[0].focus(); e.hass = hass([fan({ preset_mode: "sleep" })]); eq(focused(e) && focused(e).dataset.m, "sleep", "the focused button keeps the focus after a redraw");
+    q(e, '[data-act="power"]')[0].focus(); e.hass = hass([fan({}, "off")]); eq(focused(e) && focused(e).dataset.act, "power", "the power button keeps the focus"); }
+  { const e = mount("sf-fan-card", { entity: "fan.f" }, hass([fan()])); e.hass = Object.assign(hass([fan()]), { language: "fr" }); check(text(e).includes("MARCHE"), "another language in the profile redraws at once: " + text(e)); }
+  { const n = q(el = mount("sf-fan-card", { entity: "fan.f" }, hass([fan()])), ".hud")[0]; el.hass = hass([fan({ unrelated: 5 })]); check(q(el, ".hud")[0] === n, "nothing new to show: the page is not rewritten"); }
+  { const box = document.createElement("div"); box.style.cssText = "--sf-theme:light; --sf-look:calm; --sf-accent:amber; --sf-motion:off"; document.body.appendChild(box); const e = document.createElement("sf-fan-card"); box.appendChild(e); e.setConfig({ entity: "fan.f" }); e.hass = hass([fan()]);
+    eq(["theme", "look", "accent", "motion"].map((k) => e.getAttribute(k)), ["light", "calm", "amber", "off"], "look read from the Home Assistant theme"); eq(getComputedStyle(q(e, ".rotor")[0]).animationName, "none", "motion off: nothing moves");
+    e.setConfig({ entity: "fan.f", theme: "dark", look: "neon", accent: "#12ab9f", motion: "on" }); eq(["theme", "look", "accent", "motion"].map((k) => e.getAttribute(k)), ["dark", null, null, null], "the card's own options win"); eq(getComputedStyle(e).getPropertyValue("--sf-cyan-rgb").trim(), "18 171 159", "hex accent"); box.remove(); }
+  eq(mount("sf-bar-card", { entity: "sensor.t" }, hass([])).getGridOptions(), { columns: 12, min_columns: 6, rows: "auto" }, "sections view: as high as its content");
+  eq([X.sfAge(3 * 86400, "fr"), X.sfAge(3 * 86400, "en"), X.sfAge(7500, "nl")], ["3 j 0 h", "3 d 0 h", "2 u 05"], "ages use the units of the language");
+  check(window.customCards.filter((c) => /^sf-(fan|bar|todo)-card$/.test(c.type)).every((c) => typeof c.description === "string" && c.description.length > 10), "card picker: descriptions");
 
   // ================= bar =================
   h = hass([state("sensor.t", 72.46, { friendly_name: "Tank <i>1</i>", unit_of_measurement: "%" }), state("sensor.u", "unavailable", { friendly_name: "Dead" }), state("sensor.a", 5, { level: "42.5" })]);
@@ -54,6 +79,10 @@
   el = mount("sf-bar-card", { entities: [] }, hass([])); check(text(el).includes("Choose the entities to show") && !text(el).includes("entities:"), "empty config: a welcome message, not pseudo-YAML");
   el = mount("sf-bar-card", { entity: "sensor.t", min: 0, max: 0 }, h); check(q(el, ".fill")[0].style.width === "0%", "min == max does not break");
   el = mount("sf-bar-card", { entity: "sensor.t" }, hass([state("sensor.t", 50)])); check(!el.shadowRoot.querySelector(".head"), "no header when there is no title");
+
+  { const r = (st, a = {}, x = {}) => text(mount("sf-bar-card", { entities: [{ entity: "sensor.q", ...x }] }, Object.assign(hass([state("sensor.q", st, { friendly_name: "Q", ...a })]), a.h)));
+    for (const v of ["12:30", "2026-12-20", "3 items", "0x10"]) check(r(v).includes(v), "a text is shown as it is, not as a number: " + v + " -> " + r(v));
+    check(r("3.5", { h: { language: "fr" } }).includes("3,5"), "decimal comma in French: " + r("3.5", { h: { language: "fr" } })); check(r("3.5", { h: { language: "fr", locale: { language: "fr", number_format: "comma_decimal" } } }).includes("3.5"), "the number format of the profile wins"); check(r("-1.2e2").includes("-120"), "scientific notation"); }
 
   // ================= to-do =================
   let items = [{ uid: "u1", summary: "Milk", status: "needs_action" }, { uid: "u2", summary: "Eggs <b>x</b>", status: "needs_action", due: "2026-12-24" }, { uid: "u3", summary: "Bread", status: "completed" }];
@@ -76,6 +105,18 @@
   el = mount("sf-todo-card", { entity: "todo.nope" }, hass([])); check(text(el).includes("Entity not found"), "missing entity");
   let t2 = false; try { mount("sf-todo-card", { entity: "sensor.x" }); } catch (e) { t2 = true; } check(t2, "todo rejects non-todo entity");
   el = mount("sf-todo-card", { entity: "todo.s" }, Object.assign(hass([state("todo.s", 0)], { wsResult: () => ({ response: { "todo.s": { items: [] } } }) }), { language: "fr" })); await sleep(60); check(text(el).includes("Rien à faire"), "French empty state");
+  // live list: Home Assistant pushes the items (a rename on another device does not change the entity)
+  { let cb = null, off = 0; const live = hass([state("todo.s", 1)], { connection: { subscribeMessage: async (f, m) => { cb = f; live.sub = m; f({ items: [{ uid: "a", summary: "Milk", status: "needs_action" }] }); return () => { off++; }; } } });
+    const e = mount("sf-todo-card", { entity: "todo.s" }, live); await sleep(40); eq(live.sub, { type: "todo/item/subscribe", entity_id: "todo.s" }, "to-do: live subscription"); check(text(e).includes("Milk"), "live items: " + text(e));
+    cb({ items: [{ uid: "a", summary: "Oat milk", status: "needs_action" }] }); check(text(e).includes("Oat milk"), "a rename made elsewhere is shown at once: " + text(e)); eq(live.ws.length, 0, "no polling while the live list works"); e.remove(); await sleep(20); eq(off, 1, "subscription closed when the card goes away"); }
+  // a refused addition: the text stays, and the refusal is said
+  { const no = hass([state("todo.s", 0)], { callService: () => Promise.reject(new Error("read only")), wsResult: () => ({ response: { "todo.s": { items: [] } } }) }), e = mount("sf-todo-card", { entity: "todo.s" }, no); await sleep(30);
+    const i = q(e, "#ni")[0]; i.value = "Butter"; ev(i, "input"); e.shadowRoot.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await sleep(60); eq(q(e, "#ni")[0].value, "Butter", "refused addition: the text is not lost"); check(/refused.*read only/.test(text(e)), "refused addition is said: " + text(e)); }
+  // one failed read is tried again
+  { let n = 0; const fl = hass([state("todo.s", 1)], { wsResult: () => { if (!n++) throw new Error("x"); return { response: { "todo.s": { items: [{ uid: "a", summary: "Milk", status: "needs_action" }] } } }; } }), e = mount("sf-todo-card", { entity: "todo.s" }, fl); await sleep(40); check(text(e).includes("Could not read"), "first read fails"); await sleep(31000); check(text(e).includes("Milk") && !text(e).includes("Could not read"), "read again on its own: " + text(e)); }
+  // what the list does not allow is not offered (add 1, delete 2, update 4)
+  { const ro = hass([state("todo.s", 1, { supported_features: 0 })], { wsResult: () => ({ response: { "todo.s": { items: [{ uid: "a", summary: "Milk", status: "needs_action" }, { uid: "b", summary: "Egg", status: "completed" }] } } }) }), e = mount("sf-todo-card", { entity: "todo.s" }, ro); await sleep(40); q(e, '[data-act="showdone"]')[0].click();
+    eq([q(e, "form").length, q(e, '[data-act="clear"]').length, [...q(e, ".bx")].every((b) => b.disabled)], [0, 0, true], "read-only list: no field, no clear button, boxes disabled"); eq(q(e, '[data-act="showdone"]')[0].getAttribute("aria-expanded"), "true", "completed section: open or closed is exposed"); }
   // ================= names: hass.formatEntityName when it exists, else friendly_name, else the entity id =================
   const nm = (extra = {}, a = { friendly_name: "Plain name" }) => hass([state("fan.f", "on", a)], extra);
   eq(X.sfName(nm(), "fan.f"), "Plain name", "no formatEntityName -> friendly_name");
