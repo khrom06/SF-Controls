@@ -28,7 +28,8 @@ function barFraction(v, min, max) { if (!Number.isFinite(v) || !Number.isFinite(
 
 // A measurement as a number: the WHOLE text must be a number ("12:30", "2026-12-20" or "3 items" are shown as text, not as 12, 2026 or 3).
 // The usual units may follow, as some attributes are written ("50%", "5 W").
-const BAR_NUM = /^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*(?:%|°[CF]?|[kMG]?Wh?|m?A|k?V|[kMGT]i?B|ppm|lx|hPa|bar|L|[cmk]?m)?\s*$/;
+const BAR_UNIT = "(?:%|°[CF]?|[kMGm]?(?:Wh?|VA?|A|Hz|J|var)|dBm?|[kMGT]?i?B|min|h|s|d|pp[mb]|lx|lm|hPa|bar|L|[cmk]?m[²³]?|[µmk]?g|[€$£])";
+const BAR_NUM = new RegExp(`^\\s*([-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?)\\s*(?:${BAR_UNIT}(?:/${BAR_UNIT})?)?\\s*$`);
 const barNum = (v) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && BAR_NUM.test(v) ? Number(BAR_NUM.exec(v)[1]) : NaN);
 class SFBarCard extends SFCard {
   // Added from the card picker, the card arrives pointing at a real percentage sensor of this installation (the first available one), or shows the welcome message when there is none.

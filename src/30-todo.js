@@ -51,7 +51,7 @@ class SFTodoCard extends SFCard {
   // stay open and send nothing any more), it is opened again and the list is read.
   _expect() {
     if (!this._sub || this._sub.dead || this._wd) return;
-    const since = Date.now() - 500;   // the message may come a little before the new state
+    const since = Date.now() - 3000;   // the message may come a little before the new state
     this._wd = setTimeout(() => { this._wd = null; if (!this.isConnected || (this._heard || 0) >= since) return; this._unsubscribe(); this._subscribe(); this._fetch(true, true); }, TODO_MIN_INTERVAL);
   }
   _fetch(force, always) {
