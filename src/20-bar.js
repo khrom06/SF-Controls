@@ -27,7 +27,9 @@ function barColor(value, severity, fallback) {
 function barFraction(v, min, max) { if (!Number.isFinite(v) || !Number.isFinite(min) || !Number.isFinite(max) || max <= min) return 0; return Math.min(1, Math.max(0, (v - min) / (max - min))); }
 
 // A measurement as a number: the WHOLE text must be a number ("12:30", "2026-12-20" or "3 items" are shown as text, not as 12, 2026 or 3).
-const barNum = (v) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && /^\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*$/i.test(v) ? Number(v) : NaN);
+// The usual units may follow, as some attributes are written ("50%", "5 W").
+const BAR_NUM = /^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*(?:%|°[CF]?|[kMG]?Wh?|m?A|k?V|[kMGT]i?B|ppm|lx|hPa|bar|L|[cmk]?m)?\s*$/;
+const barNum = (v) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && BAR_NUM.test(v) ? Number(BAR_NUM.exec(v)[1]) : NaN);
 class SFBarCard extends SFCard {
   // Added from the card picker, the card arrives pointing at a real percentage sensor of this installation (the first available one), or shows the welcome message when there is none.
   static getStubConfig(hass, entities) { const id = sfPick(hass, entities, "sensor", (i, s) => s.attributes && s.attributes.unit_of_measurement === "%" && Number.isFinite(barNum(s.state))); return { entities: id ? [id] : [] }; }

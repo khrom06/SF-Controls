@@ -28,7 +28,7 @@ class SFTodoCard extends SFCard {
     if (typeof c.entity !== "string" || !c.entity.startsWith("todo.")) throw new Error("entity: a todo.* entity is required");
     return { ...c };
   }
-  signature() { const s = this._hass && this._hass.states[this._cfg.entity], v = s ? s.state + ":" + (s.last_updated || "") + ":" + sfName(this._hass, this._cfg.entity) + sfKey(s.attributes && s.attributes.supported_features) : "-"; if (v !== this._tdSig) { this._tdSig = v; this._dirty = true; } return v; }
+  signature() { const s = this._hass && this._hass.states[this._cfg.entity], v = s ? s.state + ":" + (s.last_updated || "") + ":" + sfName(this._hass, this._cfg.entity) + sfKey(s.attributes && s.attributes.supported_features) : "-"; if (v !== this._tdSig) { this._tdSig = v; this._dirty = true; this._expect(); } return v; }
   title() { return this._cfg.title || (this._st() && sfName(this._hass, this._cfg.entity)) || sfT(TODO_I18N, this._lang(), "title"); }
   _st() { return this._hass && this._hass.states[this._cfg.entity]; }
   tag() { const s = this._st(); return s && /^\d+$/.test(s.state) ? { cls: +s.state ? "warn" : "ok", text: s.state } : null; }
@@ -42,13 +42,20 @@ class SFTodoCard extends SFCard {
     const c = this._hass && this._hass.connection, id = this._cfg && this._cfg.entity;
     if (!this.isConnected || !id || !this._st() || !c || typeof c.subscribeMessage !== "function" || (this._sub && this._sub.id === id && this._sub.c === c)) return;
     this._unsubscribe(); const sub = this._sub = { id, c, dead: false, off: null };
-    Promise.resolve().then(() => c.subscribeMessage((m) => { if (this._sub !== sub) return; this._items = todoItems(m, id); this._error = false; super._draw(); }, { type: "todo/item/subscribe", entity_id: id }))
+    Promise.resolve().then(() => c.subscribeMessage((m) => { if (this._sub !== sub) return; this._heard = Date.now(); this._items = todoItems(m, id); this._error = false; super._draw(); }, { type: "todo/item/subscribe", entity_id: id }))
       .then((off) => { if (this._sub === sub) sub.off = off; else if (typeof off === "function") off(); }).catch(() => { sub.dead = true; if (this._sub === sub) this._fetch(true); });
   }
   _unsubscribe() { const s = this._sub; this._sub = null; if (s && typeof s.off === "function") Promise.resolve().then(() => s.off()).catch(() => {}); }
-  disconnectedCallback() { super.disconnectedCallback(); this._unsubscribe(); }
-  _fetch(force) {
-    if (!this._cfg || !this._hass || this._inflight || !this._st() || (this._sub && !this._sub.dead)) return;
+  disconnectedCallback() { super.disconnectedCallback(); this._unsubscribe(); clearTimeout(this._wd); this._wd = null; }
+  // The list must have changed: the live channel says so within a moment. When it stays silent (after a restart of Home Assistant or a reload of the integration it can
+  // stay open and send nothing any more), it is opened again and the list is read.
+  _expect() {
+    if (!this._sub || this._sub.dead || this._wd) return;
+    const since = Date.now() - 500;   // the message may come a little before the new state
+    this._wd = setTimeout(() => { this._wd = null; if (!this.isConnected || (this._heard || 0) >= since) return; this._unsubscribe(); this._subscribe(); this._fetch(true, true); }, TODO_MIN_INTERVAL);
+  }
+  _fetch(force, always) {
+    if (!this._cfg || !this._hass || this._inflight || !this._st() || (!always && this._sub && !this._sub.dead)) return;
     if (!force && (!this._dirty || Date.now() - this._last < TODO_MIN_INTERVAL)) return;
     this._inflight = true; this._dirty = false; this._last = Date.now();
     Promise.resolve().then(() => this._hass.callWS({ type: "call_service", domain: "todo", service: "get_items", target: { entity_id: this._cfg.entity }, service_data: { status: ["needs_action", "completed"] }, return_response: true }))
@@ -95,7 +102,7 @@ class SFTodoCard extends SFCard {
     });
   }
   _svc(service, data) {
-    return this._send("todo", service, { entity_id: this._cfg.entity, ...data }).then((ok) => { this._dirty = true; this._last = 0; if (!ok && this._sub && !this._sub.dead) { this._unsubscribe(); this._subscribe(); } this._fetch(true); return ok; });
+    return this._send("todo", service, { entity_id: this._cfg.entity, ...data }).then((ok) => { this._dirty = true; this._last = 0; if (!ok && this._sub && !this._sub.dead) { this._unsubscribe(); this._subscribe(); } if (ok) this._expect(); this._fetch(true); return ok; });
   }
   onAct(el) {
     const a = el.dataset.act;
