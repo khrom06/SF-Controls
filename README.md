@@ -1,6 +1,6 @@
 # SF Controls
 
-**Three Home Assistant dashboard cards, in the HUD style of [SF Cards](https://github.com/khrom06/SF-Cards): a fan card, a bar-gauge card and a to-do card.** For anyone who wants a nicer fan, level bars or a shopping list on a dashboard, with no YAML needed: pick the entities in the **visual editor** (YAML works too).
+**Three Home Assistant dashboard cards, in the HUD style of [SF Cards](https://github.com/khrom06/SF-Cards): a fan card, a bar-gauge card and a to-do card.** For anyone who wants a nicer fan, level bars or a shopping list on a dashboard, with no YAML needed for the basics: pick the entities in the **visual editor**. Colours that change with the level, and the target mark, need a few lines of YAML (example below).
 
 [![HACS Default](https://img.shields.io/badge/HACS-default-41BDF5.svg)](https://hacs.xyz)
 [![Live demo](https://img.shields.io/badge/live-demo-00e5ff)](https://khrom06.github.io/SF-Controls/)
@@ -50,7 +50,7 @@ Then edit a dashboard → **Add card** → search for **SF**. The new card arriv
 
 All cards: a **visual editor** (entity pickers, name or title, theme), keyboard accessible with 44 px touch targets, no dependencies.
 
-**Look and motion.** Set on the card, or once for a whole dashboard in your Home Assistant theme (the same variables as SF Cards):
+**Look and motion.** Set on the card, which is the easiest. If you have your own Home Assistant theme file, you can set it there once for all the cards, with a line such as `sf-look: calm` (the same variables as SF Cards):
 
 | Option | Theme variable | Values |
 |---|---|---|
@@ -81,7 +81,7 @@ name: Living room fan     # optional
 
 ## `sf-bar-card`
 
-Horizontal bar gauges for one or several entities, with severity colours and an optional target marker.
+Horizontal bar gauges for one or several entities, with colours that change with the level and an optional target mark.
 
 ```yaml
 type: custom:sf-bar-card
