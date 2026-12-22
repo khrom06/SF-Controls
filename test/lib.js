@@ -9,7 +9,7 @@ window.T = (() => {
   const hass = (states, extra = {}) => ({ states: Object.fromEntries(states.map((s) => [s.entity_id, s])), language: "en", themes: { darkMode: true }, calls: [], ws: [],
     callService(d, s, data) { this.calls.push({ d, s, data }); return Promise.resolve(); }, callWS(msg) { this.ws.push(msg); return Promise.resolve(extra.wsResult ? extra.wsResult(msg) : []); }, ...extra });
   const mount = (tag, config, h) => { const el = document.createElement(tag); document.body.appendChild(el); el.setConfig(config); if (h) el.hass = h; return el; };
-  const text = (el) => el.shadowRoot.textContent.replace(/\s+/g, " ").trim();
+  const text = (el) => [...el.shadowRoot.childNodes].filter((n) => n.localName !== "style").map((n) => n.textContent).join("").replace(/\s+/g, " ").trim();
   const q = (el, sel) => el.shadowRoot.querySelectorAll(sel);
   // Every supported language must define exactly the English keys, non-empty, with the same {placeholders}.
   const LANGS = ["en", "fr", "es", "de", "nl", "it", "pt", "pl", "ru", "zh", "ar"];

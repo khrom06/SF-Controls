@@ -1,6 +1,27 @@
 # Changelog
 
 ## [Unreleased]
+### What you need to do
+Nothing. Update, then reload the browser. Your cards keep their settings.
+
+### Fixed
+- **Fan: the speed slider follows the real speeds.** On a three-speed fan, dragging to the middle could send a percentage that Home Assistant rounded to another speed.
+- **Fan and to-do: a refused command is now visible.** The card kept showing what you had asked for. It now says that Home Assistant refused, and shows the real state.
+- **To-do: the text you typed is no longer lost** when the item could not be added.
+- **To-do: the list could stay old** after a failed reading. The card now subscribes to the list and reads it again after an error.
+- To-do: a list that cannot be edited no longer offers an add box or tick boxes that did nothing.
+- Fan: controls of an unavailable fan are disabled; a drag interrupted by a scroll no longer leaves the slider stuck.
+- Bars: a state such as `12:30` was drawn as 12. It is now shown as text.
+- Numbers, durations and hours follow your Home Assistant profile (decimal comma, translated units, 12 / 24 h).
+- The keyboard focus stays where it was when the card updates, and a warning already on screen is not read out again by screen readers.
+
+### Added
+- `look: calm`, `accent` and `motion: off`, on the card or for a whole dashboard with the theme variables of SF Cards (`--sf-theme`, `--sf-look`, `--sf-accent`, `--sf-motion`).
+- The description in the card picker is translated, with a link to the documentation; the card gives its size to the *Sections* layout.
+- README: installation for the Marketplace of 2026.11, uninstall. `SECURITY.md`.
+
+### Maintenance
+- GitHub Actions pinned to a commit, kept up to date by Dependabot; the duplicate HACS workflow is removed.
 
 ## [1.1.0] - 2026-12-20
 ### Added

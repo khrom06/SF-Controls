@@ -26,15 +26,20 @@ function barColor(value, severity, fallback) {
 // Fraction 0..1 of the bar that is filled; min == max or garbage yields 0 (never NaN).
 function barFraction(v, min, max) { if (!Number.isFinite(v) || !Number.isFinite(min) || !Number.isFinite(max) || max <= min) return 0; return Math.min(1, Math.max(0, (v - min) / (max - min))); }
 
+// A measurement as a number: the WHOLE text must be a number ("12:30", "2026-12-20" or "3 items" are shown as text, not as 12, 2026 or 3).
+// The usual units may follow, as some attributes are written ("50%", "5 W").
+const BAR_UNIT = "(?:%|°[CF]?|[kMGm]?(?:Wh?|VA?|A|Hz|J|var)|dBm?|[kMGT]?i?B|min|h|s|d|pp[mb]|lx|lm|hPa|bar|L|[cmk]?m[²³]?|[µmk]?g|[€$£])";
+const BAR_NUM = new RegExp(`^\\s*([-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?)\\s*(?:${BAR_UNIT}(?:/${BAR_UNIT})?)?\\s*$`);
+const barNum = (v) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && BAR_NUM.test(v) ? Number(BAR_NUM.exec(v)[1]) : NaN);
 class SFBarCard extends SFCard {
   // Added from the card picker, the card arrives pointing at a real percentage sensor of this installation (the first available one), or shows the welcome message when there is none.
-  static getStubConfig(hass, entities) { const id = sfPick(hass, entities, "sensor", (i, s) => s.attributes && s.attributes.unit_of_measurement === "%" && Number.isFinite(parseFloat(s.state))); return { entities: id ? [id] : [] }; }
+  static getStubConfig(hass, entities) { const id = sfPick(hass, entities, "sensor", (i, s) => s.attributes && s.attributes.unit_of_measurement === "%" && Number.isFinite(barNum(s.state))); return { entities: id ? [id] : [] }; }
   normalize(c) {
     const raw = [].concat(c.entities || [], c.entity || []);
     const rows = raw.map((r) => (typeof r === "string" ? { entity: r } : r)).filter((r) => r && typeof r.entity === "string");
     return { ...c, rows: rows.map((r) => ({ ...c.defaults, ...r })), min: sfNum(c.min, 0), max: sfNum(c.max, 100) };
   }
-  signature() { const st = this._hass ? this._hass.states : {}; return this._cfg.rows.map((r) => { const s = st[r.entity]; return r.entity + ":" + (s ? (r.attribute ? s.attributes[r.attribute] : s.state) + ":" + (r.name ? "" : sfName(this._hass, r.entity)) : "-"); }).join("|") + this._theme(); }
+  signature() { const st = this._hass ? this._hass.states : {}; return this._cfg.rows.map((r) => { const s = st[r.entity]; return r.entity + ":" + (s ? sfKey(r.attribute ? (s.attributes || {})[r.attribute] : s.state) + ":" + sfKey(s.attributes && s.attributes.unit_of_measurement) + ":" + (r.name ? "" : sfName(this._hass, r.entity)) : "-"); }).join("|"); }
   title() { return this._cfg.title || ""; }
   get css() { return `
     .row { padding:7px 4px; } .top { display:flex; justify-content:space-between; gap:10px; margin-bottom:5px; } .nm { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--sf-strong); }
@@ -47,14 +52,14 @@ class SFBarCard extends SFCard {
     return c.rows.map((r) => {
       const s = st[r.entity];
       if (!s) return `<div class="err miss" role="status">${sfEsc(sfT(BAR_I18N, L, "missing", { id: r.entity }))}</div>`;   // never a broken bar
-      const raw = s ? (r.attribute ? s.attributes[r.attribute] : s.state) : undefined, v = sfNum(raw);
+      const raw = s ? (r.attribute ? s.attributes[r.attribute] : s.state) : undefined, v = barNum(raw);
       const min = sfNum(r.min, c.min), max = sfNum(r.max, c.max), dec = Math.max(0, Math.min(6, Math.round(sfNum(r.decimals, Math.abs(v) < 10 ? 1 : 0))));
       const name = r.name || sfName(this._hass, r.entity), unit = r.unit != null ? r.unit : (s && s.attributes.unit_of_measurement) || "";
       const frac = barFraction(v, min, max), col = barColor(v, r.severity || c.severity, r.color || c.color || "cyan");
       const tgt = sfNum(r.target, NaN), tf = Number.isFinite(tgt) ? barFraction(tgt, min, max) : null;
-      const val = Number.isFinite(v) ? `${sfEsc(v.toFixed(dec))}<small> ${sfEsc(unit)}</small>` : `<span class="na">${sfEsc(raw == null ? "–" : raw)}</span>`;
+      const val = Number.isFinite(v) ? `${sfEsc(sfFix(v, dec, this._hass, L))}<small> ${sfEsc(unit)}</small>` : `<span class="na">${sfEsc(raw == null ? "–" : sfKey(raw))}</span>`;
       return `<div class="row" data-act="info" data-id="${sfEsc(r.entity)}" role="button" tabindex="0"><div class="top"><span class="nm">${sfEsc(name)}</span><span class="v">${val}</span></div>`
-        + `<div class="track" role="progressbar" aria-label="${sfEsc(name)}" aria-valuemin="${sfEsc(min)}" aria-valuemax="${sfEsc(max)}" aria-valuenow="${sfEsc(Number.isFinite(v) ? v : 0)}"><div class="fill" style="width:${sfEsc((frac * 100).toFixed(1))}%;--col:${sfEsc(col)}"></div>${tf != null ? `<i class="tick" style="left:${sfEsc((tf * 100).toFixed(1))}%"></i>` : ""}</div></div>`;
+        + `<div class="track" role="progressbar" aria-label="${sfEsc(name)}" aria-valuemin="${sfEsc(min)}" aria-valuemax="${sfEsc(max)}" ${Number.isFinite(v) ? `aria-valuenow="${sfEsc(v)}"` : ""}><div class="fill" style="width:${sfEsc((frac * 100).toFixed(1))}%;--col:${sfEsc(col)}"></div>${tf != null ? `<i class="tick" style="left:${sfEsc((tf * 100).toFixed(1))}%"></i>` : ""}</div></div>`;
     }).join("");
   }
   onAct(el) { if (el.dataset.act === "info") sfMoreInfo(this, el.dataset.id); }
@@ -76,4 +81,4 @@ class SFBarEditor extends SFEditor {
   }
 }
 sfRegisterEditor(SFBarCard, "sf-bar-card-editor", SFBarEditor);
-sfRegister("sf-bar-card", SFBarCard, "SF Bar", "Horizontal bar gauges for one or more entities, with severity colours and an optional target marker.");
+sfRegister("sf-bar-card", SFBarCard, "SF Bar", { en: "Horizontal gauges for one or more entities, with threshold colours and a target mark.", fr: "Jauges horizontales pour une ou plusieurs entités, avec couleurs par seuil et repère d'objectif.", de: "Horizontale Balken für eine oder mehrere Entitäten, mit Schwellenfarben und Zielmarke.", es: "Barras horizontales para una o varias entidades, con colores por umbral y marca de objetivo.", nl: "Horizontale balken voor een of meer entiteiten, met drempelkleuren en een doelmarkering.", it: "Barre orizzontali per una o più entità, con colori a soglie e indicatore di obiettivo.", pt: "Barras horizontais para uma ou várias entidades, com cores por limite e marca de objetivo.", pl: "Poziome wskaźniki dla jednej lub wielu encji, z kolorami progów i znacznikiem celu.", ru: "Горизонтальные шкалы для одной или нескольких сущностей, с цветами порогов и отметкой цели.", zh: "一个或多个实体的横向进度条，带阈值颜色和目标标记。", ar: "مؤشرات أفقية لكيان واحد أو أكثر، بألوان حسب الحد وعلامة للهدف." });
