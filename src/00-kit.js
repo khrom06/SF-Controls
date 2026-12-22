@@ -49,7 +49,7 @@ const sfLang = (hass) => String((hass && (hass.locale?.language || hass.language
 const sfT = (dict, lang, key, vars) => {
   let s = (dict[lang] && dict[lang][key]) ?? (dict.en && dict.en[key]) ?? key;
   // In right-to-left text, numbers with Latin units are isolated so "5 min" is not scrambled by the bidi algorithm.
-  if (vars) for (const k of Object.keys(vars)) s = s.split("{" + k + "}").join(lang === "ar" ? "\u2066" + vars[k] + "\u2069" : String(vars[k]));
+  if (vars) for (const k of Object.keys(vars)) s = s.split("{" + k + "}").join(lang === "ar" ? "\u2068" + vars[k] + "\u2069" : String(vars[k]));
   return s;
 };
 // Human duration from seconds: "45 s", "12 min", "3 h 05", "2 d 4 h", with the units of the language ("2 j 4 h" in French).
