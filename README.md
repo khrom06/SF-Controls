@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.png" alt="SF Controls logo" width="128"></p>
+
 # SF Controls
 
 **Three Home Assistant dashboard cards, in the HUD style of [SF Cards](https://github.com/khrom06/SF-Cards): a fan card, a bar-gauge card and a to-do card.** For anyone who wants a nicer fan, level bars or a shopping list on a dashboard, with no YAML needed for the basics: pick the entities in the **visual editor**. Colours that change with the level, and the target mark, need a few lines of YAML (example below).

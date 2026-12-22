@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" x="0" y="0" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="SF Controls logo"><defs><linearGradient id="gSFControls" gradientUnits="userSpaceOnUse" x1="120" y1="110" x2="392" y2="402"><stop offset="0" stop-color="#9cc3ff"/><stop offset="1" stop-color="#3f6bff"/></linearGradient>
+<linearGradient id="bSFControls" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14284d"/><stop offset=".55" stop-color="#091429"/><stop offset="1" stop-color="#050a16"/></linearGradient>
+<radialGradient id="hSFControls" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#3f6bff" stop-opacity=".34"/><stop offset="1" stop-color="#3f6bff" stop-opacity="0"/></radialGradient></defs>
+<rect x="8" y="8" width="496" height="496" rx="124" fill="url(#bSFControls)"/><circle cx="256" cy="256" r="236" fill="url(#hSFControls)"/>
+<rect x="12" y="12" width="488" height="488" rx="120" fill="none" stroke="#9cc3ff" stroke-opacity=".28" stroke-width="6"/>
+
+ <g stroke="url(#gSFControls)" stroke-width="30" stroke-linecap="round" fill="none"><g opacity=".32"><path d="M156 132 V380"/><path d="M256 132 V380"/><path d="M356 132 V380"/></g>
+ <path d="M156 292 V380"/><path d="M256 190 V380"/><path d="M356 324 V380"/></g>
+ <g fill="#071022" stroke="url(#gSFControls)" stroke-width="24"><circle cx="156" cy="276" r="34"/><circle cx="256" cy="186" r="34"/><circle cx="356" cy="312" r="34"/></g></svg>
