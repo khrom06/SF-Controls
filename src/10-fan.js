@@ -95,7 +95,7 @@ class SFFanCard extends SFCard {
 }
 // Visual editor: entity picker (fans only), optional name, theme.
 class SFFanEditor extends SFEditor {
-  schema() { return [{ name: "entity", required: true, selector: { entity: { domain: "fan" } } }, { name: "name", selector: { text: {} } }, sfThemeField(sfLang(this._hass))]; }
+  schema() { return [{ name: "entity", required: true, selector: { entity: { domain: "fan" } } }, { name: "name", selector: { text: {} } }]; }
 }
 sfRegisterEditor(SFFanCard, "sf-fan-card-editor", SFFanEditor);
 sfRegister("sf-fan-card", SFFanCard, "SF Fan", { en: "Fan: animated rotor, speed, modes, oscillation and direction.", fr: "Ventilateur : rotor animé, vitesse, modes, oscillation et sens.", de: "Ventilator: animierter Rotor, Stufe, Modi, Schwenken und Drehrichtung.", es: "Ventilador: rotor animado, velocidad, modos, oscilación y sentido.", nl: "Ventilator: bewegende rotor, snelheid, modi, zwenken en draairichting.", it: "Ventilatore: rotore animato, velocità, modalità, oscillazione e direzione.", pt: "Ventilador: rotor animado, velocidade, modos, oscilação e sentido.", pl: "Wentylator: animowany wirnik, prędkość, tryby, oscylacja i kierunek.", ru: "Вентилятор: анимированный ротор, скорость, режимы, качание и направление.", zh: "风扇：动态转子、风速、模式、摆头和转向。", ar: "مروحة: دوّار متحرك، السرعة، الأوضاع، التأرجح والاتجاه." });
