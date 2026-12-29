@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-29
+**Choose the colours and the style of the fan, bar and to-do cards, or of all your SF cards at once.**
+
+### What you need to do
+Nothing. If you had chosen nothing, your cards look the same as before.
+
+### Added
+- **Colours and style**, a new section at the top of the visual editor: dark, light, the colours of Home Assistant, or your own two colours. It replaces the "Theme" field.
+- **Glass style**: the background of the dashboard shows through the card, with three levels of transparency.
+- **One button for all your SF cards**, those of SF Cards and of the other SF projects included (once updated). It can be undone.
+
+### Changed
+- If you already chose a look for all your cards in SF Cards, this project now follows it. To keep a card as it was, choose its own colours and style.
+- The file is bigger (about 57 KB more): it now contains the colours and the Glass style.
+
 ## [1.2.0] - 2026-12-22
 **The fan, bar and to-do cards now tell you when a command did not work, and never lose what you typed.**
 

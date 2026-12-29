@@ -68,12 +68,12 @@ class SFBarCard extends SFCard {
 // target, colour, unit…) stays untouched while its entity remains in the list; a newly picked entity is added as a plain id.
 class SFBarEditor extends SFEditor {
   schema() { return [{ name: "title", selector: { text: {} } }, { name: "entities", selector: { entity: { multiple: true } } },
-    { type: "grid", name: "", schema: [{ name: "min", selector: { number: { mode: "box" } } }, { name: "max", selector: { number: { mode: "box" } } }] }, sfThemeField(sfLang(this._hass))]; }
+    { type: "grid", name: "", schema: [{ name: "min", selector: { number: { mode: "box" } } }, { name: "max", selector: { number: { mode: "box" } } }] }]; }
   _rows() { return [].concat(this._cfg.entities || [], this._cfg.entity || []).filter((r) => typeof r === "string" || (r && typeof r.entity === "string")); }
   data() { return { ...super.data(), entities: this._rows().map((r) => (typeof r === "string" ? r : r.entity)) }; }
   merge(v) {
     const out = { ...this._cfg }, rows = this._rows();
-    for (const k of ["title", "min", "max", "theme"]) this._put(out, k, v[k]);
+    for (const k of ["title", "min", "max"]) this._put(out, k, v[k]);
     // Each row written as an object is used at most once, in order: two rows on the same entity (different attributes) stay two distinct rows.
     const objs = rows.filter((r) => typeof r === "object");
     out.entities = (Array.isArray(v.entities) ? v.entities : []).filter((id) => typeof id === "string").map((id) => { const i = objs.findIndex((r) => r.entity === id); return i >= 0 ? objs.splice(i, 1)[0] : id; });

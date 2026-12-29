@@ -22,7 +22,7 @@ for (const m of src.matchAll(/(^|[^.\w=])setInterval\(/gm)) { const i = src.slic
 
 // 2. Colours go through the theme tokens (00-kit.js's SF_VARS_DARK / SF_VARS_LIGHT, consumed as var(--sf-*)): a hard-coded colour in a card
 // module would stay dark-themed (or wrong) in the light theme. 00-kit.js itself (the token definitions) is the only allowed exception.
-for (const f of srcFiles.filter((x) => x !== "00-kit.js")) {
+for (const f of srcFiles.filter((x) => x !== "00-kit.js" && x !== "01-look.js")) {   // 01-look.js: generated from SF-Cards, tested there
   fs.readFileSync(path.join(srcDir, f), "utf8").split("\n").forEach((l, i) => {
     const t = l.trim(); if (t.startsWith("*") || t.startsWith("//") || t.startsWith("/*")) return;
     for (const m of l.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d[^)]*\)/g)) bad.push(`src/${f}:${i + 1}: hard-coded colour ${m[0]} (use a var(--sf-*) token from 00-kit.js)`);

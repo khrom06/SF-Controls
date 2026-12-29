@@ -113,7 +113,7 @@ class SFTodoCard extends SFCard {
 }
 // Visual editor: entity picker (to-do lists only), optional title, theme.
 class SFTodoEditor extends SFEditor {
-  schema() { return [{ name: "entity", required: true, selector: { entity: { domain: "todo" } } }, { name: "title", selector: { text: {} } }, sfThemeField(sfLang(this._hass))]; }
+  schema() { return [{ name: "entity", required: true, selector: { entity: { domain: "todo" } } }, { name: "title", selector: { text: {} } }]; }
 }
 sfRegisterEditor(SFTodoCard, "sf-todo-card-editor", SFTodoEditor);
 sfRegister("sf-todo-card", SFTodoCard, "SF To-do", { en: "To-do or shopping list: add, tick and clear items.", fr: "Liste de tâches ou de courses : ajouter, cocher et effacer.", de: "Aufgaben- oder Einkaufsliste: hinzufügen, abhaken, löschen.", es: "Lista de tareas o de la compra: añadir, marcar y borrar.", nl: "Taken- of boodschappenlijst: toevoegen, afvinken en wissen.", it: "Lista di cose da fare o della spesa: aggiungere, spuntare e cancellare.", pt: "Lista de tarefas ou de compras: adicionar, marcar e limpar.", pl: "Lista zadań lub zakupów: dodawanie, odhaczanie i czyszczenie.", ru: "Список дел или покупок: добавлять, отмечать и очищать.", zh: "待办或购物清单：添加、勾选和清除。", ar: "قائمة مهام أو مشتريات: إضافة وتأشير ومسح." });

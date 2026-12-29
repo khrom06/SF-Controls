@@ -50,16 +50,26 @@ resources:
 
 Then edit a dashboard → **Add card** → search for **SF**. The new card arrives already pointing at one of your own entities (the first fan, the first percentage sensor, the first to-do list); click it to change it in the visual editor. A card with nothing chosen yet shows a short message ("Choose the entities to show"), never an error.
 
-All cards: a **visual editor** (entity pickers, name or title, theme), keyboard accessible with 44 px touch targets, no dependencies.
+All cards: a **visual editor** (entity pickers, name or title, colours and style), keyboard accessible with 44 px touch targets, no dependencies.
 
-**Look and motion.** Set on the card, which is the easiest. If you have your own Home Assistant theme file, you can set it there once for all the cards, with a line such as `sf-look: calm` (the same variables as SF Cards):
+**Colours and style.** Edit the card, open **Colours and style** at the top: dark, light, the colours of Home Assistant or your own two colours, and three styles (Neon, Calm, Glass). Nothing to write.
+
+<p align="center"><img src="assets/anim/styles.gif" alt="The same card in Neon, Calm, Glass and with chosen colours" width="720"></p>
+
+- **All your SF cards at once:** press **Use this look for all my SF cards** (administrators only), then press it again to confirm. SF Cards and the other SF projects follow too, once updated.
+- **One card only:** choose what you want and save. What is written on a card always wins.
+- **Glass** lets the background of the dashboard show through. It looks best with a background picture. If a tablet gets slow, choose **Calm**.
+
+In YAML, or in your own Home Assistant theme file (a line such as `sf-look: calm`):
 
 | Option | Theme variable | Values |
 |---|---|---|
-| `theme` | `--sf-theme` | `auto` (default), `dark`, `light` |
-| `look` | `--sf-look` | `hud` (default), `calm` (no glow, no corner brackets) |
-| `accent` | `--sf-accent` | `cyan` (default), `amber`, `green`, `pink`, `red` or `#rrggbb` |
-| `motion` | `--sf-motion` | `off` stops every animation (your device's *reduce motion* setting is followed anyway) |
+| `theme` | `--sf-theme` | `auto` (follows Home Assistant, what you get if you choose nothing), `dark`, `light`, `ha` (the colours of Home Assistant), `custom` (your colours) |
+| `background` | `--sf-background` | with `custom`: `"#rrggbb"` |
+| `accent` | `--sf-accent` | `cyan` (default), `amber`, `green`, `pink`, `red` or `"#rrggbb"` |
+| `look` | `--sf-look` | neon if you choose nothing, `calm` (no glow, no corner brackets), `glass` |
+| `glass` | `--sf-glass` | with `look: glass`: `frosted`, `balanced` (default), `clear` |
+| `motion` | `--sf-motion` | `"off"` stops every animation (your device's *reduce motion* setting is followed anyway). Not in the visual editor |
 
 Numbers and times follow your Home Assistant profile (decimal comma, 12 or 24 hours).
 
