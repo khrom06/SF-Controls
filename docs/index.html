@@ -15,7 +15,9 @@ const states = {
   "sensor.temp": st("sensor.temp", 21.4, { friendly_name: "Living room", unit_of_measurement: "°C" }), "sensor.load": st("sensor.load", 3.4, { friendly_name: "House load", unit_of_measurement: "kW" }),
   "todo.shopping": st("todo.shopping", 3, { friendly_name: "Shopping list" }),
 };
-const items = [{ uid: "1", summary: "Oat milk", status: "needs_action" }, { uid: "2", summary: "Coffee beans", status: "needs_action", due: "2026-11-08" }, { uid: "3", summary: "Dishwasher tablets", status: "needs_action" }, { uid: "4", summary: "Bread", status: "completed" }];
+// A due date that stays in the future, in the YYYY-MM-DD form Home Assistant uses.
+const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); };
+const items = [{ uid: "1", summary: "Oat milk", status: "needs_action" }, { uid: "2", summary: "Coffee beans", status: "needs_action", due: inDays(3) }, { uid: "3", summary: "Dishwasher tablets", status: "needs_action" }, { uid: "4", summary: "Bread", status: "completed" }];
 const hass = (dark) => ({ language: "en", themes: { darkMode: dark }, states, callService() { return Promise.resolve(); }, callWS: () => Promise.resolve({ response: { "todo.shopping": { items } } }) });
 const mk = (tag, cfg, light) => { const w = document.createElement("div"); if (light) w.className = "l"; const el = document.createElement(tag); w.appendChild(el); el.setConfig(cfg); el.hass = hass(!light); document.getElementById("g").appendChild(w); };
 const bars = { title: "Levels", entities: [
